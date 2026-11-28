@@ -1,0 +1,54 @@
+name: Uji dan build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MGBA_REF: 26b7884bc25a5933960f3cdcd98bac1ae14d42e2   # mGBA 0.10.5
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: mgba-emu/mgba
+          ref: ${{ env.MGBA_REF }}
+          path: mgba
+      - name: Uji inti emulator dan pencarian memori
+        run: |
+          which clang llvm-objcopy || which clang objcopy
+          tests/run.sh mgba build-test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      # kunci debug yang sama dipakai ulang selama cache masih ada, agar APK bisa di-update
+      - name: Cache kunci tanda tangan debug
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+      - name: Buat kunci kalau belum ada
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gba-memori-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

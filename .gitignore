@@ -1,0 +1,16 @@
+# ROM dan save tidak boleh masuk repo
+*.gba
+*.zip
+*.zip.*
+*.sav
+*.ss
+# hasil build
+mgba/
+build/
+build-test/
+app/build/
+app/.cxx/
+.gradle/
+local.properties
+*.apk
+*.keystore

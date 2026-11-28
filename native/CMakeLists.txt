@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.18)
+project(gbamemori C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+if(NOT MGBA_DIR)
+  message(FATAL_ERROR "Isi MGBA_DIR dengan lokasi source mGBA")
+endif()
+set(LIBMGBA_ONLY ON CACHE BOOL "" FORCE)
+set(M_CORE_GB OFF CACHE BOOL "" FORCE)
+set(M_CORE_GBA ON CACHE BOOL "" FORCE)
+add_subdirectory(${MGBA_DIR} ${CMAKE_CURRENT_BINARY_DIR}/mgba EXCLUDE_FROM_ALL)
+
+add_library(emucore STATIC emulator.cpp)
+target_include_directories(emucore PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR} ${MGBA_DIR}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include)
+# Susunan struct mCore bergantung pada define ini, jadi harus sama dengan pustaka mGBA.
+get_directory_property(MGBA_DIR_DEFS DIRECTORY ${MGBA_DIR} COMPILE_DEFINITIONS)
+get_target_property(MGBA_TARGET_DEFS mgba COMPILE_DEFINITIONS)
+foreach(defs MGBA_DIR_DEFS MGBA_TARGET_DEFS)
+  if(${defs})
+    target_compile_definitions(emucore PRIVATE ${${defs}})
+  endif()
+endforeach()
+target_link_libraries(emucore PUBLIC mgba)
+
+if(ANDROID)
+  add_library(gbamemori SHARED jni.cpp)
+  target_link_libraries(gbamemori emucore jnigraphics log)
+else()
+  add_executable(emutest ../tests/emutest.cpp)
+  target_link_libraries(emutest emucore)
+endif()

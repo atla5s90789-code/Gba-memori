@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.atla5s90789.gbamemori'
+    compileSdk 35
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'io.github.atla5s90789.gbamemori'
+        minSdk 24          // Android 7.0
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        externalNativeBuild {
+            cmake {
+                // build dioptimalkan walaupun APK bertipe debug
+                arguments "-DMGBA_DIR=${rootDir}/mgba", '-DCMAKE_BUILD_TYPE=Release'
+                targets 'gbamemori'
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path '../native/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
