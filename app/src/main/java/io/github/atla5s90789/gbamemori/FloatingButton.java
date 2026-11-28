@@ -3,27 +3,45 @@ package io.github.atla5s90789.gbamemori;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
-import android.widget.TextView;
 
 /** Ikon bulat yang bisa digeser; ketuk untuk membuka panel memori. Posisinya diingat. */
 final class FloatingButton {
     private FloatingButton() {}
+
+    /** Kaca pembesar yang digambar sendiri, supaya sama di semua HP. */
+    private static final class Magnifier extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Magnifier(Context context) {
+            super(context);
+            paint.setColor(0xFFFFFFFF);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float s = Math.min(getWidth(), getHeight());
+            paint.setStrokeWidth(s * 0.08f);
+            canvas.drawCircle(s * 0.44f, s * 0.44f, s * 0.17f, paint);
+            paint.setStrokeWidth(s * 0.1f);
+            canvas.drawLine(s * 0.58f, s * 0.58f, s * 0.71f, s * 0.71f, paint);
+        }
+    }
 
     static void attach(Activity activity, final FrameLayout parent, final Runnable onTap) {
         Ui ui = new Ui(activity);
         final int size = ui.dp(46);
         final SharedPreferences prefs = activity.getSharedPreferences("floating", Context.MODE_PRIVATE);
         final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
-        final TextView icon = new TextView(activity);
-        icon.setText("🔍");
-        icon.setTextSize(20);
-        icon.setGravity(Gravity.CENTER);
+        final View icon = new Magnifier(activity);
         GradientDrawable circle = ui.shape(0xCC26A69A, 23);
         circle.setStroke(ui.dp(2), 0xCCFFFFFF);
         icon.setBackground(circle);

@@ -31,6 +31,7 @@ public class GameActivity extends Activity implements TouchPad.Listener {
     private static final int AUTO_SAVE_AFTER = 600; // sekitar 10 detik permainan
 
     private SurfaceView surface;
+    private TouchPad pad;
     private final Object surfaceLock = new Object();
     private boolean surfaceReady; // dijaga surfaceLock
     private String romName;
@@ -71,7 +72,7 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             // menunggu gambar yang sedang berjalan selesai sebelum surface dilepas
             @Override public void surfaceDestroyed(SurfaceHolder holder) { setSurfaceReady(false); }
         });
-        TouchPad pad = new TouchPad(this, this);
+        pad = new TouchPad(this, this);
         FrameLayout root = new FrameLayout(this);
         ViewGroup.LayoutParams full = new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -84,6 +85,7 @@ public class GameActivity extends Activity implements TouchPad.Listener {
         panel = new SearchPanel(this, romName);
         states = new StateStore(this, romName);
         settings = new Settings(this);
+        pad.setStyle(settings.theme, settings.opacityValue());
         menu = new GameMenu(this, states, settings);
         settings.applyRewind();
         if (settings.autoLoad && states.exists(StateStore.AUTO)) {
@@ -294,7 +296,10 @@ public class GameActivity extends Activity implements TouchPad.Listener {
     }
 
     private final Runnable resume = new Runnable() {
-        @Override public void run() { setPaused(null, false); }
+        @Override public void run() {
+            pad.setStyle(settings.theme, settings.opacityValue()); // bisa berubah di menu
+            setPaused(null, false);
+        }
     };
 
     /** Menjeda game untuk membuka panel; false bila panel lain sudah terbuka. */

@@ -32,6 +32,11 @@ Di **MENU → Pengaturan**: peningkatan gambar (asli, Scale2x/3x/4x), ukuran lay
 bulat, penuh), efek scanline atau kisi LCD, dan penghalusan. Resolusi asli GBA tetap 240x160;
 pengaturan ini mengubah cara gambar diperbesar, tidak menambah detail.
 
+## Tema tombol dan ikon
+Di **MENU → Pengaturan → Tombol layar**: tema Genggam Gelap, Genggam Perak, atau Klasik, dengan
+tiga tingkat kepekatan. Tombol arah berupa satu salib; sentuh di sudutnya untuk arah diagonal.
+Tema dan ikon aplikasi adalah desain sendiri. Ikon aplikasi dibuat oleh `design/make_icons.py`.
+
 ## Mencari memori
 Ketuk **ikon kaca pembesar** (bisa digeser). Game dijeda selama panel terbuka.
 

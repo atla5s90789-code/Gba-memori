@@ -401,6 +401,14 @@ final class GameMenu {
         LinearLayout list = ui.column();
         list.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(16));
 
+        list.addView(heading("Tombol layar"));
+        list.addView(choice("Tema tombol", settings.theme, new Pick() {
+            public void set(int p) { settings.theme = p; }
+        }, Settings.THEME_LABELS));
+        list.addView(choice("Kejelasan tombol", settings.opacity, new Pick() {
+            public void set(int p) { settings.opacity = p; }
+        }, Settings.OPACITY_LABELS));
+
         list.addView(heading("Tampilan"));
         list.addView(choice("Peningkatan gambar", settings.upscale, new Pick() {
             public void set(int p) { settings.upscale = p; }

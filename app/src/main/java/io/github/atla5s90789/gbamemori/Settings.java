@@ -16,6 +16,11 @@ final class Settings {
     static final int FIT = 0, INTEGER = 1, STRETCH = 2;
     static final int NO_EFFECT = 0, SCANLINES = 1, LCD_GRID = 2;
 
+    static final String[] THEME_LABELS = { "Genggam Gelap", "Genggam Perak", "Klasik" };
+    static final String[] OPACITY_LABELS = { "Tipis (40%)", "Sedang (65%)", "Jelas (90%)" };
+    private static final float[] OPACITIES = { 0.4f, 0.65f, 0.9f };
+
+    int theme, opacity;
     int screenSize, upscale, effect; // upscale: 0..3 berarti 1x..4x
     boolean smooth;
     boolean rewind, confirmLoad, autoSave, autoLoad;
@@ -25,6 +30,8 @@ final class Settings {
 
     Settings(Context context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        theme = clamp(prefs.getInt("theme", 0), THEME_LABELS.length);
+        opacity = clamp(prefs.getInt("opacity", 1), OPACITIES.length);
         screenSize = clamp(prefs.getInt("screenSize", FIT), 3);
         upscale = clamp(prefs.getInt("upscale", 0), 4);
         effect = clamp(prefs.getInt("effect", NO_EFFECT), 3);
@@ -43,12 +50,17 @@ final class Settings {
     }
 
     void save() {
-        prefs.edit().putInt("screenSize", screenSize).putInt("upscale", upscale)
+        prefs.edit().putInt("theme", theme).putInt("opacity", opacity)
+                .putInt("screenSize", screenSize).putInt("upscale", upscale)
                 .putInt("effect", effect).putBoolean("smooth", smooth)
                 .putBoolean("rewind", rewind).putInt("interval", interval)
                 .putInt("count", count).putInt("quickSlot", quickSlot)
                 .putBoolean("confirmLoad", confirmLoad).putBoolean("autoSave", autoSave)
                 .putBoolean("autoLoad", autoLoad).apply();
+    }
+
+    float opacityValue() {
+        return OPACITIES[opacity];
     }
 
     void applyRewind() {
