@@ -24,7 +24,6 @@ final class Native {
     static native boolean searchSigned();
     static native int searchCount();
     static native long[] searchResults(int offset, int limit);
-    static native int writeAll(long value, boolean lock);
     static native long read(long address, int width);
     static native boolean write(long address, int width, long value);
     static native boolean freeze(long address, int width, long value);

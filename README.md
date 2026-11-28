@@ -14,32 +14,27 @@ Tab **Actions** → run terbaru yang sukses → artifact `gba-memori-apk` → ek
 - **CEPAT**: percepat sampai 4x, tanpa suara. Kecepatan nyata tergantung HP.
 - Gamepad dan keyboard juga didukung.
 
-## Mencari memori (contoh HP = 100)
-1. Tekan **MEMORI** (game dijeda), pilih 16 bit, isi `100`, tekan **= Angka** di bagian *Pencarian BARU*.
-2. Kembali ke game sampai HP berubah, misalnya jadi 85.
-3. Buka **MEMORI**, isi `85`, tekan **= Angka** di bagian *SARING*. Ulangi sampai hasilnya sedikit.
-4. Ketuk alamatnya: ubah, kunci, beri nama, atau simpan ke daftar.
+## Mencari memori
+Ketuk **ikon kaca pembesar** (bisa digeser). Game dijeda selama panel terbuka.
 
-| Fitur | Kegunaan |
+| Tab | Isi |
 |---|---|
-| Tak diketahui, lalu Naik / Turun / Berubah / Tetap | Nilai yang angkanya tidak terlihat, misalnya bar HP |
-| Naik sebesar / Turun sebesar | Tahu selisihnya (kena damage 15), tidak tahu totalnya |
-| ≠, >, <, Rentang | Tahu perkiraan nilai (rentang memakai dua kolom angka) |
-| Bandingkan dengan nilai AWAL | Naik/turun/berubah/tetap dibanding saat pencarian dimulai |
-| Bertanda (+/-) | Nilai yang bisa minus |
-| Semua RAM / EWRAM / IWRAM | Mempersempit area |
-| Urutan nilai, contoh `100,?,50` | Nilai bersebelahan dengan lebar yang sama; `?` bebas |
-| Urungkan | Batalkan sampai 8 saringan terakhir |
-| Ubah / kunci SEMUA | Muncul bila hasil 100 atau kurang |
-| Penampil hex | Lihat dan ubah memori per byte |
-| Tambah alamat | Buka alamat yang sudah diketahui |
+| **Cari** | Cari baru, Saring, Urungkan, dan daftar hasil |
+| **Tersimpan** | Alamat yang disimpan per game, tambah alamat manual |
+| **Memori** | Penampil hex EWRAM dan IWRAM |
 
-Lebar, tanda, dan area dipilih saat pencarian baru. Saringan mengikuti pencarian yang berjalan.
-Kalau tidak ketemu, coba lebar bit lain. Sebagian game menyamarkan nilai yang disimpan.
+- **Ketuk baris** untuk ubah, kunci, beri nama, atau lihat di tab Memori.
+- **Centang** beberapa baris, lalu pakai bar bawah: Ubah, Kunci, Lepas, Simpan, Buang.
+  **Buang** menghapus dari daftar di tab Tersimpan; di tab Cari hanya mengosongkan pilihan.
+- **Semua** memilih semua hasil bila jumlahnya 100 atau kurang, selain itu hanya halaman yang terlihat.
 
-Yang dicari: EWRAM (`0x02000000`, 256 KB) dan IWRAM (`0x03000000`, 32 KB), pada alamat yang
-sejajar dengan lebarnya. Kunci hilang saat game ditutup; daftar alamat tetap tersimpan.
-Mengubah memori (terutama semua hasil sekaligus) bisa membuat game crash, jadi simpan dulu.
+Contoh HP = 100: **Cari baru** → 16 bit, *Sama dengan*, `100` → main sampai HP 85 →
+**Saring** → *Sama dengan* `85` → ulangi sampai hasil sedikit.
+Bar HP tanpa angka: **Cari baru** *Tidak diketahui*, lalu **Saring** *Turun* / *Tetap*.
+
+Pencarian mencakup EWRAM (`0x02000000`, 256 KB) dan IWRAM (`0x03000000`, 32 KB), pada alamat
+yang sejajar dengan lebarnya. Kunci hilang saat game ditutup; daftar alamat tetap tersimpan.
+Mengubah memori bisa membuat game crash, jadi simpan state dulu.
 
 ## Uji
 `tests/run.sh <source mGBA> <folder build>` menjalankan uji dengan ROM buatan sendiri (`tests/testrom.s`).

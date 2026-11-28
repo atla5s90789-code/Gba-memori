@@ -1,8 +1,6 @@
 package io.github.atla5s90789.gbamemori;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -12,21 +10,19 @@ import android.widget.TextView;
 
 import java.util.Locale;
 
-/** Penampil memori 8 kolom x 8 baris. Ketuk satu byte untuk mengubahnya. */
+/** Isi tab Memori: 8 byte per baris. Ketuk satu byte untuk mengubahnya. */
 final class HexView {
     interface Listener {
-        void onPick(long address, Runnable changed);
-        void onClose(long address);
+        void onPick(long address);
     }
 
-    private static final int COLUMNS = 8, ROWS = 8, BYTES = COLUMNS * ROWS;
+    private static final int COLUMNS = 8, ROWS = 16, BYTES = COLUMNS * ROWS;
 
     private final Activity activity;
     private final Ui ui;
     private final Listener listener;
-    private long start;
+    private long start = 0x02000000L;
     private LinearLayout grid;
-    private EditText jump;
 
     HexView(Activity activity, Listener listener) {
         this.activity = activity;
@@ -42,34 +38,39 @@ final class HexView {
         return Long.parseLong(s, 16);
     }
 
-    void show(long address) {
-        start = address - address % COLUMNS;
-        if (Native.read(start, 1) < 0) start = 0x02000000L;
+    void jumpTo(long address) {
+        if (Native.read(address, 1) >= 0) start = address - address % COLUMNS;
+    }
+
+    View create() {
         LinearLayout root = ui.column();
-        jump = ui.field("Alamat", "");
-        root.addView(ui.row(jump, ui.button("Lompat", new Runnable() {
+        final EditText jump = ui.field("Alamat, contoh 02000000", "");
+        LinearLayout bar = ui.line();
+        bar.addView(jump, ui.weight(3));
+        bar.addView(ui.button("Lompat", new Runnable() {
             public void run() {
                 Long target = parseAddress(jump.getText().toString());
                 if (target == null || Native.read(target, 1) < 0) {
                     ui.toast("Alamat di luar RAM");
                     return;
                 }
-                start = target - target % COLUMNS;
+                jumpTo(target);
                 fill();
             }
-        })));
-        root.addView(ui.row(
-                ui.button("▲ Sebelumnya", new Runnable() { public void run() { move(-BYTES); } }),
-                ui.button("Berikutnya ▼", new Runnable() { public void run() { move(BYTES); } })));
+        }), ui.weight(1));
+        bar.addView(ui.button("▲", new Runnable() { public void run() { move(-BYTES); } }), ui.weight(1));
+        bar.addView(ui.button("▼", new Runnable() { public void run() { move(BYTES); } }), ui.weight(1));
+        bar.addView(ui.button("EWRAM", new Runnable() {
+            public void run() { start = 0x02000000L; fill(); }
+        }), ui.weight(1));
+        bar.addView(ui.button("IWRAM", new Runnable() {
+            public void run() { start = 0x03000000L; fill(); }
+        }), ui.weight(1));
+        root.addView(bar);
         grid = ui.column();
-        root.addView(grid);
+        root.addView(ui.scroll(grid), ui.fill());
         fill();
-        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("Penampil hex")
-                .setView(ui.scroll(root)).setPositiveButton("Tutup", null).create();
-        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            @Override public void onDismiss(DialogInterface d) { listener.onClose(start); }
-        });
-        dialog.show();
+        return root;
     }
 
     private void move(int delta) {
@@ -81,27 +82,27 @@ final class HexView {
         fill();
     }
 
-    private void fill() {
+    void fill() {
+        if (grid == null) return;
         grid.removeAllViews();
         for (int r = 0; r < ROWS; ++r) {
             long base = start + (long) r * COLUMNS;
-            LinearLayout line = new LinearLayout(activity);
-            line.addView(cell(String.format(Locale.US, "%08X", base)),
-                    new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.4f));
+            LinearLayout line = ui.line();
+            if (r % 2 == 1) line.setBackgroundColor(Ui.BAR);
+            TextView head = cell(String.format(Locale.US, "%08X", base));
+            head.setTextColor(Ui.ACCENT);
+            line.addView(head, ui.weight(2.4f));
             for (int c = 0; c < COLUMNS; ++c) {
                 final long address = base + c;
                 long value = Native.read(address, 1);
                 TextView t = cell(value < 0 ? "--" : String.format(Locale.US, "%02X", value));
+                if (value == 0) t.setTextColor(Ui.DIM);
                 if (value >= 0) {
                     t.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) {
-                            listener.onPick(address, new Runnable() {
-                                public void run() { fill(); }
-                            });
-                        }
+                        @Override public void onClick(View v) { listener.onPick(address); }
                     });
                 }
-                line.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                line.addView(t, ui.weight(1));
             }
             grid.addView(line);
         }
@@ -111,8 +112,7 @@ final class HexView {
         TextView t = ui.text(value);
         t.setTypeface(Typeface.MONOSPACE);
         t.setGravity(Gravity.CENTER);
-        int pad = (int) (7 * activity.getResources().getDisplayMetrics().density);
-        t.setPadding(0, pad, 0, pad);
+        t.setPadding(0, ui.dp(7), 0, ui.dp(7));
         return t;
     }
 }

@@ -93,11 +93,6 @@ FN(jlongArray, searchResults)(JNIEnv* env, jclass, jint offset, jint limit) {
     return result;
 }
 
-FN(jint, writeAll)(JNIEnv*, jclass, jlong value, jboolean lock) {
-    LOCK;
-    return static_cast<jint>(gEmu.memory.writeAll(static_cast<uint32_t>(value), lock));
-}
-
 // -1 berarti alamat tidak valid
 FN(jlong, read)(JNIEnv*, jclass, jlong address, jint width) {
     LOCK;

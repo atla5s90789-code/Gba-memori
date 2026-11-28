@@ -72,6 +72,9 @@ public class GameActivity extends Activity implements TouchPad.Listener {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         root.addView(surface, full);
         root.addView(pad, full);
+        FloatingButton.attach(this, root, new Runnable() {
+            @Override public void run() { openMemory(); }
+        });
         setContentView(root);
         panel = new SearchPanel(this, romName);
 
@@ -217,12 +220,6 @@ public class GameActivity extends Activity implements TouchPad.Listener {
     public void onCommand(int command) {
         String state = new File(dir("states"), romName + ".ss").getPath();
         switch (command) {
-            case TouchPad.MEMORY:
-                setPaused(null, true);
-                panel.show(new Runnable() {
-                    @Override public void run() { setPaused(null, false); }
-                });
-                break;
             case TouchPad.SAVE:
                 toast(Native.saveState(state) ? "State disimpan" : "Gagal menyimpan state");
                 break;
@@ -234,6 +231,18 @@ public class GameActivity extends Activity implements TouchPad.Listener {
                 toast(fast ? "Percepat: aktif" : "Percepat: mati");
                 break;
         }
+    }
+
+    private void openMemory() {
+        synchronized (pauseLock) {
+            if (panelOpen) return; // ketukan ganda tidak membuka dua panel
+        }
+        touchKeys = 0;
+        padKeys = 0;
+        setPaused(null, true);
+        panel.show(new Runnable() {
+            @Override public void run() { setPaused(null, false); }
+        });
     }
 
     private void confirmLoad(final String state) {
