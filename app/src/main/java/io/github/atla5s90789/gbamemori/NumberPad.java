@@ -42,6 +42,7 @@ final class NumberPad {
         if (target == null) {
             target = field;
             field.requestFocus();
+            field.selectAll(); // ketikan pertama mengganti nilai lama
         }
     }
 
