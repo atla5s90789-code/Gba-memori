@@ -30,6 +30,8 @@ public class GameActivity extends Activity implements TouchPad.Listener {
     private static final int RATE = 44100;
 
     private SurfaceView surface;
+    private final Object surfaceLock = new Object();
+    private boolean surfaceReady; // dijaga surfaceLock
     private String romName;
     private Thread thread;
     private final Object pauseLock = new Object();
@@ -58,6 +60,12 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             return;
         }
         surface = new SurfaceView(this);
+        surface.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) { setSurfaceReady(true); }
+            @Override public void surfaceChanged(SurfaceHolder holder, int f, int w, int h) {}
+            // menunggu gambar yang sedang berjalan selesai sebelum surface dilepas
+            @Override public void surfaceDestroyed(SurfaceHolder holder) { setSurfaceReady(false); }
+        });
         TouchPad pad = new TouchPad(this, this);
         FrameLayout root = new FrameLayout(this);
         ViewGroup.LayoutParams full = new ViewGroup.LayoutParams(
@@ -117,7 +125,9 @@ public class GameActivity extends Activity implements TouchPad.Listener {
                 count = Native.runFrame(touchKeys | padKeys, samples);
             }
             Native.copyVideo(frame);
-            draw(frame, paint, target);
+            synchronized (surfaceLock) {
+                if (surfaceReady) draw(frame, paint, target);
+            }
             if (!speedUp) {
                 // Suara tidak memblokir; kecepatan diatur oleh jam.
                 if (sound && count > 0) writeAudio(audio, samples, count * 2);
@@ -151,6 +161,12 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             canvas.drawBitmap(frame, null, target, paint);
         } finally {
             holder.getSurface().unlockCanvasAndPost(canvas);
+        }
+    }
+
+    private void setSurfaceReady(boolean ready) {
+        synchronized (surfaceLock) {
+            surfaceReady = ready;
         }
     }
 
