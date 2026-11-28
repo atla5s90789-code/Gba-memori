@@ -208,6 +208,21 @@ int main(int argc, char** argv) {
     size_t n = e.readAudio(audio.data(), 4096);
     std::printf("sampel audio per frame: %zu\n", n);
     CHECK(n > 600 && n < 900);
+    // emulator kedua (pratinjau) tanpa save tidak mengganggu emulator utama
+    CHECK(e.memory.write(HP, 4, 321));
+    {
+        Emulator demo;
+        CHECK(demo.open(argv[1], "", 44100));
+        run(demo, 0, 10);
+        CHECK(demo.memory.read(HP, 4, v) && v == 100);
+        CHECK((demo.video()[0] & 0x00FFFFFF) != 0);
+        run(demo, A, 3); run(demo, 0, 3);
+        CHECK(demo.memory.read(HP, 4, v) && v == 99);
+        CHECK(e.memory.read(HP, 4, v) && v == 321);
+    }
+    run(e, 0, 3);
+    CHECK(e.memory.read(HP, 4, v) && v == 321);
+
     e.close();
     CHECK(!e.isOpen() && e.memory.start(4, false, 3, MemSearch::UNKNOWN, 0, 0) == 0);
     CHECK(e.open(argv[1], argv[2], 44100));  // buka ulang

@@ -78,6 +78,28 @@ FN(void, renderVideo)(JNIEnv* env, jclass, jobject bitmap, jint factor) {
     AndroidBitmap_unlockPixels(env, bitmap);
 }
 
+// Emulator kedua untuk pratinjau di daftar game. Path save kosong: save di disk tidak disentuh.
+static Emulator gPreview;
+static std::mutex gPreviewLock;
+#define PREVIEW_LOCK std::lock_guard<std::mutex> guard(gPreviewLock)
+
+FN(jboolean, previewOpen)(JNIEnv* env, jclass, jstring rom) {
+    PREVIEW_LOCK;
+    Utf r(env, rom);
+    return gPreview.open(r.c, "", 44100);
+}
+FN(void, previewFrames)(JNIEnv* env, jclass, jint count, jobject bitmap) {
+    PREVIEW_LOCK;
+    if (!gPreview.isOpen()) return;
+    int16_t discard[4096];
+    for (int i = 0; i < count; ++i) {
+        gPreview.runFrame(0);
+        gPreview.readAudio(discard, 2048);
+    }
+    toBitmap(env, gPreview.video(), bitmap);
+}
+FN(void, previewClose)(JNIEnv*, jclass) { PREVIEW_LOCK; gPreview.close(); }
+
 FN(void, configureRewind)(JNIEnv*, jclass, jint interval, jint capacity) {
     LOCK;
     gEmu.configureRewind(interval, capacity);

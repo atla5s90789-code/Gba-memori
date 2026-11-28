@@ -15,6 +15,11 @@ final class Native {
     static native boolean saveState(String path);
     static native boolean loadState(String path);
     static native void renderVideo(android.graphics.Bitmap bitmap, int factor);
+    // emulator kedua untuk pratinjau; tidak memakai save
+    static native boolean previewOpen(String rom);
+    static native void previewFrames(int count, android.graphics.Bitmap bitmap);
+    static native void previewClose();
+
     static native void configureRewind(int intervalFrames, int capacity);
     static native long[] rewindIds();
     static native long framesAgo(long id);

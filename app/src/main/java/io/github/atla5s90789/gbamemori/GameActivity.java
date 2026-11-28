@@ -47,6 +47,9 @@ public class GameActivity extends Activity implements TouchPad.Listener {
     private GameMenu menu;
     private StateStore states;
     private Settings settings;
+    private Covers covers;
+    private final ClipRecorder clip = new ClipRecorder();
+    private int tick; // penghitung frame untuk turbo; hanya dipakai thread emulator
     private volatile int framesRun; // untuk menahan simpan otomatis di detik-detik awal
 
     @Override
@@ -58,13 +61,15 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             finish();
             return;
         }
-        File rom = new File(new File(getFilesDir(), "roms"), romName);
+        File rom = Library.romFile(this, romName);
         File save = new File(dir("saves"), romName + ".sav");
         if (!Native.open(rom.getPath(), save.getPath(), RATE)) {
             Toast.makeText(this, "ROM tidak bisa dibuka", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
+        Library.markPlayed(this, romName);
+        covers = new Covers(this);
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) { setSurfaceReady(true); }
@@ -85,8 +90,8 @@ public class GameActivity extends Activity implements TouchPad.Listener {
         panel = new SearchPanel(this, romName);
         states = new StateStore(this, romName);
         settings = new Settings(this);
-        pad.setStyle(settings.theme, settings.opacityValue());
-        menu = new GameMenu(this, states, settings);
+        pad.setStyle(settings.theme, settings.opacityValue(), settings.turbo);
+        menu = new GameMenu(this, romName, states, settings);
         settings.applyRewind();
         if (settings.autoLoad && states.exists(StateStore.AUTO)) {
             if (states.load(StateStore.AUTO)) {
@@ -146,7 +151,8 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             boolean speedUp = fast;
             int count = 0;
             for (int i = 0; i < (speedUp ? 4 : 1); ++i) {
-                count = Native.runFrame(touchKeys | padKeys, samples);
+                count = Native.runFrame(TouchPad.applyTurbo(touchKeys | padKeys, tick++), samples);
+                clip.frame();
                 if (framesRun < AUTO_SAVE_AFTER) ++framesRun;
             }
             // pengaturan hanya berubah saat game dijeda
@@ -250,6 +256,7 @@ public class GameActivity extends Activity implements TouchPad.Listener {
                 && !states.save(StateStore.AUTO)) {
             toast("Simpan otomatis gagal");
         }
+        if (thread != null) clip.save(covers, romName); // cover otomatis dan cuplikan di daftar game
         super.onPause();
     }
 
@@ -297,7 +304,7 @@ public class GameActivity extends Activity implements TouchPad.Listener {
 
     private final Runnable resume = new Runnable() {
         @Override public void run() {
-            pad.setStyle(settings.theme, settings.opacityValue()); // bisa berubah di menu
+            pad.setStyle(settings.theme, settings.opacityValue(), settings.turbo); // bisa berubah di menu
             setPaused(null, false);
         }
     };
@@ -378,6 +385,8 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             case KeyEvent.KEYCODE_DPAD_DOWN: return TouchPad.DOWN;
             case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_S: return TouchPad.R;
             case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_A: return TouchPad.L;
+            case KeyEvent.KEYCODE_BUTTON_X: return TouchPad.TURBO_A;
+            case KeyEvent.KEYCODE_BUTTON_Y: return TouchPad.TURBO_B;
             default: return 0;
         }
     }

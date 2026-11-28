@@ -19,6 +19,8 @@ final class TouchPad extends View {
     // bit tombol sesuai urutan GBA
     static final int A = 1, B = 2, SELECT = 4, START = 8, RIGHT = 16, LEFT = 32,
             UP = 64, DOWN = 128, R = 256, L = 512;
+    // bukan tombol GBA: diubah menjadi tekan-lepas oleh applyTurbo
+    static final int TURBO_A = 1024, TURBO_B = 2048;
     static final int SAVE = 2, LOAD = 3, FAST = 4, REWIND = 5, MENU = 6;
 
     interface Listener {
@@ -65,6 +67,7 @@ final class TouchPad extends View {
     private final Path path = new Path();
     private final RectF box = new RectF();
     private float unit, dpadX, dpadY;
+    private boolean turbo;
     private int pressed;
     private int theme;
     private float opacity = 0.65f;
@@ -74,14 +77,32 @@ final class TouchPad extends View {
         this.listener = listener;
     }
 
-    void setStyle(int theme, float opacity) {
+    /** Tombol turbo menekan dan melepas A atau B bergantian tiap 2 frame (sekitar 15 kali per detik). */
+    static int applyTurbo(int keys, int frame) {
+        int out = keys & 0x3FF;
+        if ((frame & 3) < 2) {
+            if ((keys & TURBO_A) != 0) out |= A;
+            if ((keys & TURBO_B) != 0) out |= B;
+        }
+        return out;
+    }
+
+    void setStyle(int theme, float opacity, boolean turbo) {
         this.theme = theme >= 0 && theme < THEMES.length ? theme : 0;
         this.opacity = opacity;
+        if (this.turbo != turbo) {
+            this.turbo = turbo;
+            if (getWidth() > 0) layoutKeys(getWidth(), getHeight());
+        }
         invalidate();
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        layoutKeys(w, h);
+    }
+
+    private void layoutKeys(int w, int h) {
         keys.clear();
         float u = h / 10f; // satuan ukuran
         unit = u;
@@ -90,6 +111,10 @@ final class TouchPad extends View {
         dpadY = h - 2.65f * u;
         add("A", A, ROUND, w - 1.9f * u, h - 4.1f * u, 1.7f * u, 1.7f * u);
         add("B", B, ROUND, w - 3.8f * u, h - 2.7f * u, 1.7f * u, 1.7f * u);
+        if (turbo) {
+            add("A»", TURBO_A, ROUND, w - 1.65f * u, h - 5.45f * u, 1.2f * u, 1.2f * u);
+            add("B»", TURBO_B, ROUND, w - 3.55f * u, h - 4.15f * u, 1.2f * u, 1.2f * u);
+        }
         add("L", L, PILL, 0.2f * u, h - 6.8f * u, 2.4f * u, 1.2f * u);
         add("R", R, PILL, w - 2.6f * u, h - 6.8f * u, 2.4f * u, 1.2f * u);
         add("SELECT", SELECT, PILL, w / 2f - 2.5f * u, h - 1.0f * u, 2.3f * u, 0.8f * u);

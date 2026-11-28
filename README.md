@@ -9,10 +9,23 @@ Repo dan APK **tidak berisi ROM**. Pakai homebrew atau dump dari kartu milik And
 Tab **Actions** → run terbaru yang sukses → artifact `gba-memori-apk` → ekstrak → pasang.
 
 ## Bermain
-- **Tambah ROM (.gba)** lalu ketuk nama ROM. Tekan lama untuk menghapus.
+- Tambah game lewat **Pilih folder ROM** atau **+ File**. File `.gba` dan `.zip` didukung.
 - **SIMPAN / MUAT**: save state cepat ke slot pilihan. Save di dalam game disimpan otomatis.
 - **CEPAT**: percepat sampai 4x, tanpa suara. Kecepatan nyata tergantung HP.
 - Gamepad dan keyboard juga didukung.
+
+## Daftar game
+- Folder dibaca sampai 4 tingkat subfolder. ROM baru disalin ke aplikasi saat pertama kali dipilih.
+  Sesudah menambah file ke folder, ketuk **Pindai**. Dari ZIP diambil file `.gba` pertama.
+  Nama file menjadi nama game; file bernama sama dianggap game yang sama.
+- Ketuk game untuk **pratinjau bergerak**; game baru bisa dimainkan setelah **Mainkan**.
+  Pratinjau berupa cuplikan sekitar 3 detik terakhir dimainkan. Bila belum ada, ROM dijalankan
+  sebagai demo dari awal tanpa suara, tanpa membaca atau menulis save.
+- **Cover** otomatis mengikuti layar terakhir dimainkan. Bisa diganti dari galeri lewat
+  **Ganti cover**, atau saat bermain lewat **MENU → State → Jadikan layar ini cover**.
+- **Hapus dari daftar** tidak menghapus file asli, save, atau state.
+- **Turbo**: aktifkan di **MENU → Pengaturan** untuk tombol **A»** dan **B»** (tahan untuk menekan
+  berulang). Pada gamepad, tombol X dan Y menjadi turbo A dan B.
 
 ## Save state dan rewind
 Tombol **MENU** membuka tiga tab; tombol **REWIND** langsung ke tab Rewind. Game dijeda selama menu terbuka.
@@ -61,6 +74,7 @@ Mengubah memori bisa membuat game crash, jadi simpan state dulu.
 
 ## Uji
 `tests/run.sh <source mGBA> <folder build>` menjalankan uji dengan ROM buatan sendiri (`tests/testrom.s`).
+`tests/java.sh <folder build>` menguji penyalinan ROM dan ZIP.
 
 ## Lisensi
 mGBA berlisensi MPL 2.0 (tidak diubah di proyek ini).

@@ -29,6 +29,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Uji penyalinan ROM dan ZIP
+        run: tests/java.sh build-test/java
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'

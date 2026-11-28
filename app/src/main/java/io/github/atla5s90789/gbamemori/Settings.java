@@ -21,6 +21,7 @@ final class Settings {
     private static final float[] OPACITIES = { 0.4f, 0.65f, 0.9f };
 
     int theme, opacity;
+    boolean turbo;
     int screenSize, upscale, effect; // upscale: 0..3 berarti 1x..4x
     boolean smooth;
     boolean rewind, confirmLoad, autoSave, autoLoad;
@@ -32,6 +33,7 @@ final class Settings {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
         theme = clamp(prefs.getInt("theme", 0), THEME_LABELS.length);
         opacity = clamp(prefs.getInt("opacity", 1), OPACITIES.length);
+        turbo = prefs.getBoolean("turbo", false);
         screenSize = clamp(prefs.getInt("screenSize", FIT), 3);
         upscale = clamp(prefs.getInt("upscale", 0), 4);
         effect = clamp(prefs.getInt("effect", NO_EFFECT), 3);
@@ -51,6 +53,7 @@ final class Settings {
 
     void save() {
         prefs.edit().putInt("theme", theme).putInt("opacity", opacity)
+                .putBoolean("turbo", turbo)
                 .putInt("screenSize", screenSize).putInt("upscale", upscale)
                 .putInt("effect", effect).putBoolean("smooth", smooth)
                 .putBoolean("rewind", rewind).putInt("interval", interval)

@@ -29,6 +29,7 @@ final class GameMenu {
     private static final int CARDS_PER_ROW = 4;
 
     private final Activity activity;
+    private final String game;
     private final Ui ui;
     private final StateStore states;
     private final Settings settings;
@@ -38,8 +39,9 @@ final class GameMenu {
     private TextView[] tabs;
     private int tab;
 
-    GameMenu(Activity activity, StateStore states, Settings settings) {
+    GameMenu(Activity activity, String game, StateStore states, Settings settings) {
         this.activity = activity;
+        this.game = game;
         this.states = states;
         this.settings = settings;
         ui = new Ui(activity);
@@ -141,6 +143,13 @@ final class GameMenu {
     private View stateTab() {
         LinearLayout list = ui.column();
         if (Native.canUndoLoad()) list.addView(ui.row(undoButton()));
+        list.addView(ui.row(ui.button("🖼  Jadikan layar ini cover game", new Runnable() {
+            public void run() {
+                Bitmap shot = Bitmap.createBitmap(240, 160, Bitmap.Config.ARGB_8888);
+                Native.copyVideo(shot);
+                ui.toast(new Covers(activity).set(game, shot) ? "Cover diganti" : "Gagal menyimpan cover");
+            }
+        })));
         list.addView(ui.dim("  Ketuk slot kosong untuk menyimpan. Ketuk slot terisi untuk memuat, menimpa, atau menghapus."));
         // slot otomatis di depan bila ada
         int first = states.exists(StateStore.AUTO) ? StateStore.AUTO : 0;
@@ -408,6 +417,9 @@ final class GameMenu {
         list.addView(choice("Kejelasan tombol", settings.opacity, new Pick() {
             public void set(int p) { settings.opacity = p; }
         }, Settings.OPACITY_LABELS));
+        list.addView(option("Tampilkan tombol turbo (A» dan B»)", settings.turbo, new Toggle() {
+            public void set(boolean on) { settings.turbo = on; }
+        }));
 
         list.addView(heading("Tampilan"));
         list.addView(choice("Peningkatan gambar", settings.upscale, new Pick() {
