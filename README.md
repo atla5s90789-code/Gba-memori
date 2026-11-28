@@ -15,19 +15,31 @@ Tab **Actions** → run terbaru yang sukses → artifact `gba-memori-apk` → ek
 - Gamepad dan keyboard juga didukung.
 
 ## Mencari memori (contoh HP = 100)
-1. Tekan **MEMORI** (game dijeda), pilih 16 bit, isi `100`, tekan **Cari angka (baru)**.
+1. Tekan **MEMORI** (game dijeda), pilih 16 bit, isi `100`, tekan **= Angka** di bagian *Pencarian BARU*.
 2. Kembali ke game sampai HP berubah, misalnya jadi 85.
-3. Buka **MEMORI**, isi `85`, tekan **= Angka**. Ulangi sampai hasilnya sedikit.
-4. Ketuk alamatnya: **Ubah**, **Kunci**, atau **Simpan ke daftar**.
+3. Buka **MEMORI**, isi `85`, tekan **= Angka** di bagian *SARING*. Ulangi sampai hasilnya sedikit.
+4. Ketuk alamatnya: ubah, kunci, beri nama, atau simpan ke daftar.
 
-Kalau angkanya tidak terlihat (misalnya bar HP): tekan **Nilai tak diketahui (baru)**,
-lalu saring dengan **Turun**, **Naik**, **Berubah**, atau **Tetap**.
-Kalau tidak ketemu, coba lebar bit lain. Sebagian game menyimpan nilai dalam bentuk yang disamarkan.
+| Fitur | Kegunaan |
+|---|---|
+| Tak diketahui, lalu Naik / Turun / Berubah / Tetap | Nilai yang angkanya tidak terlihat, misalnya bar HP |
+| Naik sebesar / Turun sebesar | Tahu selisihnya (kena damage 15), tidak tahu totalnya |
+| ≠, >, <, Rentang | Tahu perkiraan nilai (rentang memakai dua kolom angka) |
+| Bandingkan dengan nilai AWAL | Naik/turun/berubah/tetap dibanding saat pencarian dimulai |
+| Bertanda (+/-) | Nilai yang bisa minus |
+| Semua RAM / EWRAM / IWRAM | Mempersempit area |
+| Urutan nilai, contoh `100,?,50` | Nilai bersebelahan dengan lebar yang sama; `?` bebas |
+| Urungkan | Batalkan sampai 8 saringan terakhir |
+| Ubah / kunci SEMUA | Muncul bila hasil 100 atau kurang |
+| Penampil hex | Lihat dan ubah memori per byte |
+| Tambah alamat | Buka alamat yang sudah diketahui |
 
-Yang dicari: EWRAM (`0x02000000`, 256 KB) dan IWRAM (`0x03000000`, 32 KB).
-Nilai dibaca tanpa tanda, pada alamat yang sejajar dengan lebarnya.
-Kunci hilang saat game ditutup; daftar alamat tetap tersimpan. Mengubah memori bisa membuat
-game rusak atau crash, jadi simpan dulu.
+Lebar, tanda, dan area dipilih saat pencarian baru. Saringan mengikuti pencarian yang berjalan.
+Kalau tidak ketemu, coba lebar bit lain. Sebagian game menyamarkan nilai yang disimpan.
+
+Yang dicari: EWRAM (`0x02000000`, 256 KB) dan IWRAM (`0x03000000`, 32 KB), pada alamat yang
+sejajar dengan lebarnya. Kunci hilang saat game ditutup; daftar alamat tetap tersimpan.
+Mengubah memori (terutama semua hasil sekaligus) bisa membuat game crash, jadi simpan dulu.
 
 ## Uji
 `tests/run.sh <source mGBA> <folder build>` menjalankan uji dengan ROM buatan sendiri (`tests/testrom.s`).

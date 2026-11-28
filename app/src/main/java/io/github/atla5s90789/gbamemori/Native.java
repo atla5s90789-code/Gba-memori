@@ -15,11 +15,16 @@ final class Native {
     static native boolean saveState(String path);
     static native boolean loadState(String path);
 
-    static native int searchStart(int width, boolean known, long value);
-    static native int searchFilter(int op, long value);
+    static native int searchStart(int width, boolean signed, int regions, int op, long a, long b);
+    static native int searchSequence(int width, boolean signed, int regions, boolean[] any, long[] values);
+    static native int searchFilter(int op, long a, long b, boolean vsFirst);
+    static native boolean searchUndo();
+    static native int searchUndoDepth();
     static native int searchWidth();
+    static native boolean searchSigned();
     static native int searchCount();
-    static native long[] searchResults(int limit);
+    static native long[] searchResults(int offset, int limit);
+    static native int writeAll(long value, boolean lock);
     static native long read(long address, int width);
     static native boolean write(long address, int width, long value);
     static native boolean freeze(long address, int width, long value);

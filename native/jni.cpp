@@ -54,26 +54,48 @@ FN(void, copyVideo)(JNIEnv* env, jclass, jobject bitmap) {
 FN(jboolean, saveState)(JNIEnv* env, jclass, jstring path) { LOCK; Utf p(env, path); return gEmu.saveState(p.c); }
 FN(jboolean, loadState)(JNIEnv* env, jclass, jstring path) { LOCK; Utf p(env, path); return gEmu.loadState(p.c); }
 
-FN(jint, searchStart)(JNIEnv*, jclass, jint width, jboolean known, jlong value) {
+FN(jint, searchStart)(JNIEnv*, jclass, jint width, jboolean isSigned, jint regions, jint op, jlong a, jlong b) {
     LOCK;
-    return static_cast<jint>(gEmu.memory.start(width, known, static_cast<uint32_t>(value)));
+    return static_cast<jint>(gEmu.memory.start(width, isSigned, regions, op, a, b));
 }
-FN(jint, searchFilter)(JNIEnv*, jclass, jint op, jlong value) {
+FN(jint, searchSequence)(JNIEnv* env, jclass, jint width, jboolean isSigned, jint regions,
+        jbooleanArray any, jlongArray values) {
     LOCK;
-    return static_cast<jint>(gEmu.memory.filter(op, static_cast<uint32_t>(value)));
+    jsize n = env->GetArrayLength(values);
+    if (env->GetArrayLength(any) != n) return 0;
+    std::vector<jboolean> wild(n);
+    std::vector<jlong> number(n);
+    env->GetBooleanArrayRegion(any, 0, n, wild.data());
+    env->GetLongArrayRegion(values, 0, n, number.data());
+    std::vector<MemSearch::Term> terms;
+    for (jsize i = 0; i < n; ++i) terms.push_back({wild[i] == JNI_TRUE, number[i]});
+    return static_cast<jint>(gEmu.memory.startSequence(width, isSigned, regions, terms));
 }
+FN(jint, searchFilter)(JNIEnv*, jclass, jint op, jlong a, jlong b, jboolean vsFirst) {
+    LOCK;
+    return static_cast<jint>(gEmu.memory.filter(op, a, b, vsFirst));
+}
+FN(jboolean, searchUndo)(JNIEnv*, jclass) { LOCK; return gEmu.memory.undo(); }
+FN(jint, searchUndoDepth)(JNIEnv*, jclass) { LOCK; return static_cast<jint>(gEmu.memory.undoDepth()); }
 FN(jint, searchWidth)(JNIEnv*, jclass) { LOCK; return gEmu.memory.width(); }
+FN(jboolean, searchSigned)(JNIEnv*, jclass) { LOCK; return gEmu.memory.isSigned(); }
 FN(jint, searchCount)(JNIEnv*, jclass) { LOCK; return static_cast<jint>(gEmu.memory.count()); }
 
-FN(jlongArray, searchResults)(JNIEnv* env, jclass, jint limit) {
+// Empat angka per hasil: alamat, nilai sekarang, nilai saringan terakhir, nilai awal.
+FN(jlongArray, searchResults)(JNIEnv* env, jclass, jint offset, jint limit) {
     LOCK;
-    size_t n = gEmu.memory.count();
-    if (n > static_cast<size_t>(limit)) n = limit;
-    std::vector<jlong> out(n);
-    for (size_t i = 0; i < n; ++i) out[i] = gEmu.memory.address(i);
-    jlongArray result = env->NewLongArray(static_cast<jsize>(n));
-    env->SetLongArrayRegion(result, 0, static_cast<jsize>(n), out.data());
+    std::vector<jlong> out;
+    for (const MemSearch::Result& r : gEmu.memory.results(offset < 0 ? 0 : offset, limit < 0 ? 0 : limit)) {
+        out.insert(out.end(), {static_cast<jlong>(r.address), r.now, r.last, r.first});
+    }
+    jlongArray result = env->NewLongArray(static_cast<jsize>(out.size()));
+    env->SetLongArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
     return result;
+}
+
+FN(jint, writeAll)(JNIEnv*, jclass, jlong value, jboolean lock) {
+    LOCK;
+    return static_cast<jint>(gEmu.memory.writeAll(static_cast<uint32_t>(value), lock));
 }
 
 // -1 berarti alamat tidak valid
