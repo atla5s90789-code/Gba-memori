@@ -73,7 +73,7 @@ final class SearchPanel {
     }
 
     void show(final Runnable onClose) {
-        final Dialog dialog = new Dialog(activity, android.R.style.Theme_Material_NoActionBar);
+        final Dialog dialog = new Dialog(activity, Ui.screenStyle());
         LinearLayout root = ui.column();
         root.setBackgroundColor(Ui.BACKGROUND);
 
@@ -456,7 +456,7 @@ final class SearchPanel {
 
     private AlertDialog.Builder dialogBuilder(String title, View view) {
         AlertDialog.Builder b = new AlertDialog.Builder(activity,
-                android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
+                Ui.dialogStyle()).setTitle(title);
         if (view != null) b.setView(view);
         return b;
     }

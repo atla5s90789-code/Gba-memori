@@ -22,7 +22,7 @@ final class FloatingButton {
 
         Magnifier(Context context) {
             super(context);
-            paint.setColor(0xFFFFFFFF);
+            paint.setColor(Ui.ON_ACCENT);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
         }
@@ -42,7 +42,7 @@ final class FloatingButton {
         final SharedPreferences prefs = activity.getSharedPreferences("floating", Context.MODE_PRIVATE);
         final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
         final View icon = new Magnifier(activity);
-        GradientDrawable circle = ui.shape(0xCC26A69A, 23);
+        GradientDrawable circle = ui.shape(0xCC000000 | (Ui.ACCENT & 0xFFFFFF), 23);
         circle.setStroke(ui.dp(2), 0xCCFFFFFF);
         icon.setBackground(circle);
         icon.setContentDescription("Pencarian memori");

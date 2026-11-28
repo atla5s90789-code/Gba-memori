@@ -54,6 +54,8 @@ public class GameActivity extends Activity implements TouchPad.Listener {
 
     @Override
     protected void onCreate(Bundle state) {
+        Ui.load(this);
+        if (Ui.light()) setTheme(android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         romName = getIntent().getStringExtra(EXTRA_ROM);

@@ -1,6 +1,8 @@
 package io.github.atla5s90789.gbamemori;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
@@ -18,9 +20,66 @@ import android.widget.Toast;
 
 /** Pembantu dan warna tema gelap, tanpa file layout. */
 final class Ui {
-    static final int BACKGROUND = 0xFF101418, BAR = 0xFF1B2229, KEY = 0xFF2A343E,
-            KEY_PRESSED = 0xFF3F5163, ACCENT = 0xFF26A69A, TEXT = 0xFFECEFF1,
-            DIM = 0xFF90A4AE, LOCKED = 0xFFFFB74D, LINE = 0xFF26303A;
+    static final String[] THEME_LABELS = { "Konsol Gelap", "Konsol Terang", "Ungu Senja", "Teal Klasik" };
+    static final String[] LAYOUT_LABELS = { "Beranda konsol (rak ke samping)", "Kisi (ke bawah)" };
+    // urutan: latar, bar, tombol, tombol ditekan, aksen, tulisan di aksen, tulisan, redup, terkunci, garis
+    private static final int[][] PALETTES = {
+        { 0xFF16181E, 0xFF20232C, 0xFF2F333F, 0xFF474D5D, 0xFFFFB020, 0xFF211600,
+          0xFFF2F3F5, 0xFF9CA3B1, 0xFFFF7AA2, 0xFF2B2F3A },
+        { 0xFFEFEDE7, 0xFFFFFFFF, 0xFFE2DED4, 0xFFC8C2B4, 0xFF0F766E, 0xFFFFFFFF,
+          0xFF20242B, 0xFF5D6470, 0xFFA84808, 0xFFD6D1C6 },
+        { 0xFF181426, 0xFF231D37, 0xFF352C52, 0xFF4D4175, 0xFFB794F6, 0xFF190F2E,
+          0xFFF1EDFB, 0xFFA89FC4, 0xFFFFB74D, 0xFF2F2749 },
+        { 0xFF101418, 0xFF1B2229, 0xFF2A343E, 0xFF3F5163, 0xFF26A69A, 0xFFFFFFFF,
+          0xFFECEFF1, 0xFF90A4AE, 0xFFFFB74D, 0xFF26303A },
+    };
+
+    // warna tema aktif; diisi load() sebelum tampilan dibuat
+    static int BACKGROUND, BAR, KEY, KEY_PRESSED, ACCENT, ON_ACCENT, TEXT, DIM, LOCKED, LINE;
+    static int theme, layout;
+    static {
+        apply(0);
+    }
+
+    private static void apply(int index) {
+        theme = index >= 0 && index < PALETTES.length ? index : 0;
+        int[] c = PALETTES[theme];
+        BACKGROUND = c[0];
+        BAR = c[1];
+        KEY = c[2];
+        KEY_PRESSED = c[3];
+        ACCENT = c[4];
+        ON_ACCENT = c[5];
+        TEXT = c[6];
+        DIM = c[7];
+        LOCKED = c[8];
+        LINE = c[9];
+    }
+
+    static void load(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE);
+        apply(prefs.getInt("theme", 0));
+        layout = prefs.getInt("layout", 0) == 1 ? 1 : 0;
+    }
+
+    static void store(Context context, int newTheme, int newLayout) {
+        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit()
+                .putInt("theme", newTheme).putInt("layout", newLayout).apply();
+    }
+
+    static boolean light() {
+        return theme == 1;
+    }
+
+    static int dialogStyle() {
+        return light() ? android.R.style.Theme_Material_Light_Dialog_Alert
+                : android.R.style.Theme_Material_Dialog_Alert;
+    }
+
+    static int screenStyle() {
+        return light() ? android.R.style.Theme_Material_Light_NoActionBar
+                : android.R.style.Theme_Material_NoActionBar;
+    }
 
     static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
     static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
@@ -103,8 +162,12 @@ final class Ui {
         b.setMinHeight(dp(36));
         b.setPadding(dp(8), dp(4), dp(8), dp(4));
         StateListDrawable states = new StateListDrawable();
-        states.addState(new int[] { android.R.attr.state_pressed }, shape(KEY_PRESSED, 4));
-        states.addState(new int[0], shape(color, 4));
+        states.addState(new int[] { android.R.attr.state_pressed }, shape(KEY_PRESSED, 10));
+        states.addState(new int[0], shape(color, 10));
+        if (color == ACCENT) {
+            b.setTextColor(new android.content.res.ColorStateList(
+                    new int[][] { { android.R.attr.state_pressed }, {} }, new int[] { TEXT, ON_ACCENT }));
+        }
         b.setBackground(states);
         b.setClickable(true);
         b.setOnClickListener(new View.OnClickListener() {

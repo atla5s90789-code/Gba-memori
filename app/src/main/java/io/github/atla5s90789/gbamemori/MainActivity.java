@@ -5,24 +5,17 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
-import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
-import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.AbsListView;
-import android.widget.AdapterView;
-import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
-import android.widget.GridView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import java.io.File;
@@ -43,12 +36,8 @@ public class MainActivity extends Activity {
     private Library library;
     private Covers covers;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
-        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
-    };
-
     private List<Library.Game> games = new ArrayList<>();
-    private BaseAdapter adapter;
+    private GameBrowser browser;
     private TextView empty, title, info, rescan, play, coverButton, removeButton;
     private PreviewView preview;
     private volatile String selected; // juga dibaca thread latar
@@ -57,7 +46,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        Ui.load(this);
+        setTheme(Ui.screenStyle());
         super.onCreate(state);
+        paintBars();
         ui = new Ui(this);
         library = new Library(this);
         covers = new Covers(this);
@@ -98,141 +90,147 @@ public class MainActivity extends Activity {
 
     // --- tata letak ---
 
+    @SuppressWarnings("deprecation")
+    private void paintBars() {
+        getWindow().setStatusBarColor(Ui.light() ? 0xFFB9B4A8 : Ui.BAR);
+        getWindow().setNavigationBarColor(0xFF000000);
+    }
+
     private View layout() {
         DisplayMetrics screen = getResources().getDisplayMetrics();
         boolean wide = screen.widthPixels > screen.heightPixels;
+        boolean shelf = Ui.layout == 0;
+        browser = new GameBrowser(this, covers, shelf, new GameBrowser.OnPick() {
+            @Override public void pick(String name) { select(name); }
+        });
 
-        LinearLayout list = ui.column();
-        TextView addFile = ui.button("+ File (.gba/.zip)", new Runnable() {
+        // baris alat: judul, tambah game, dan tema
+        TextView addFile = ui.button("+ File", new Runnable() {
             public void run() { pickFile("*/*", PICK_ROM); }
         });
-        TextView addFolder = ui.button("Pilih folder ROM", new Runnable() {
+        TextView addFolder = ui.button("Folder ROM", new Runnable() {
             public void run() { open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER); }
         });
         rescan = ui.button("↻ Pindai", new Runnable() {
             public void run() { scan(); }
         });
-        list.addView(ui.row(addFile, addFolder, rescan));
-        FrameLayout area = new FrameLayout(this);
-        GridView grid = new GridView(this);
-        grid.setNumColumns(GridView.AUTO_FIT);
-        grid.setColumnWidth(ui.dp(112));
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        adapter = adapter();
-        grid.setAdapter(adapter);
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override public void onItemClick(AdapterView<?> p, View v, int position, long id) {
-                select(games.get(position).name);
-            }
+        TextView appearance = ui.button("Tema", new Runnable() {
+            public void run() { appearanceDialog(); }
         });
-        area.addView(grid, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        empty = ui.dim("Belum ada game.\nPilih folder ROM atau tambah satu file.\n"
+        LinearLayout bar = ui.row(addFile, addFolder, rescan, appearance);
+        bar.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2));
+        LinearLayout header = ui.line();
+        header.setBackgroundColor(Ui.BAR);
+        if (wide) {
+            TextView brand = ui.text(getString(R.string.app_name));
+            brand.setTextSize(16);
+            brand.setTypeface(null, Typeface.BOLD);
+            brand.setPadding(ui.dp(14), 0, ui.dp(8), 0);
+            header.addView(brand, ui.weight(1));
+            header.addView(bar, ui.weight(3));
+        } else {
+            header.addView(bar, ui.weight(1));
+        }
+
+        FrameLayout area = new FrameLayout(this);
+        area.addView(browser.view(), new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        empty = ui.dim("Belum ada game. Pilih Folder ROM atau + File (.gba atau .zip).\n"
                 + "Pakai homebrew atau dump dari kartu milik Anda.");
         empty.setTextSize(13);
         empty.setGravity(Gravity.CENTER);
         area.addView(empty, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        list.addView(area, ui.fill());
 
-        LinearLayout detail = ui.column();
-        detail.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4));
-        detail.setBackgroundColor(Ui.BAR);
+        // pratinjau dan keterangan game terpilih
         preview = new PreviewView(this);
-        detail.addView(preview, ui.fill());
+        preview.setBackground(ui.shape(0xFF000000, 14));
+        preview.setClipToOutline(true);
         title = ui.text("");
+        title.setTextSize(shelf ? 20 : 15);
         title.setTypeface(null, Typeface.BOLD);
-        title.setSingleLine(true);
+        title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        detail.addView(title);
         info = ui.dim("");
-        detail.addView(info);
         play = ui.button("▶  Mainkan", Ui.ACCENT, new Runnable() {
             public void run() { playSelected(); }
         });
-        play.setTextSize(16);
-        detail.addView(ui.row(play));
+        play.setTextSize(17);
+        play.setTypeface(null, Typeface.BOLD);
+        play.setMinHeight(ui.dp(44));
         coverButton = ui.button("Ganti cover", new Runnable() {
             public void run() { coverMenu(); }
         });
-        removeButton = ui.button("Hapus dari daftar", new Runnable() {
+        removeButton = ui.button("Hapus", new Runnable() {
             public void run() { confirmRemove(); }
         });
-        detail.addView(ui.row(coverButton, removeButton));
+        LinearLayout words = ui.column();
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        words.addView(title);
+        words.addView(info);
+        words.addView(ui.row(play));
+        words.addView(ui.row(coverButton, removeButton));
+
+        // di beranda konsol yang lebar, keterangan ada di samping pratinjau
+        boolean beside = shelf && wide;
+        LinearLayout stage = ui.column();
+        stage.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(4));
+        if (beside) {
+            stage.setOrientation(LinearLayout.HORIZONTAL);
+            stage.addView(preview, new LinearLayout.LayoutParams(0, Ui.MATCH, 3));
+            words.setPadding(ui.dp(12), 0, 0, 0);
+            // bisa digulung bila layar terlalu pendek untuk keterangan dan tombol
+            ScrollView side = ui.scroll(words);
+            side.setFillViewport(true);
+            stage.addView(side, new LinearLayout.LayoutParams(0, Ui.MATCH, 2));
+        } else {
+            stage.addView(preview, ui.fill());
+            words.setPadding(0, ui.dp(4), 0, 0);
+            stage.addView(words, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        }
 
         LinearLayout root = ui.column();
         root.setBackgroundColor(Ui.BACKGROUND);
-        if (wide) {
-            root.setOrientation(LinearLayout.HORIZONTAL);
-            root.addView(list, new LinearLayout.LayoutParams(0, Ui.MATCH, 3));
-            root.addView(detail, new LinearLayout.LayoutParams(0, Ui.MATCH, 2));
+        root.addView(header);
+        if (shelf) {
+            root.addView(stage, ui.fill());
+            root.addView(area, new LinearLayout.LayoutParams(Ui.MATCH, ui.dp(116)));
         } else {
-            root.addView(detail, new LinearLayout.LayoutParams(Ui.MATCH, 0, 5));
-            root.addView(list, new LinearLayout.LayoutParams(Ui.MATCH, 0, 6));
+            LinearLayout body = ui.column();
+            if (wide) {
+                body.setOrientation(LinearLayout.HORIZONTAL);
+                body.addView(area, new LinearLayout.LayoutParams(0, Ui.MATCH, 3));
+                body.addView(stage, new LinearLayout.LayoutParams(0, Ui.MATCH, 2));
+            } else {
+                body.addView(stage, new LinearLayout.LayoutParams(Ui.MATCH, 0, 5));
+                body.addView(area, new LinearLayout.LayoutParams(Ui.MATCH, 0, 5));
+            }
+            root.addView(body, ui.fill());
         }
         return root;
     }
 
-    private BaseAdapter adapter() {
-        return new BaseAdapter() {
-            @Override public int getCount() { return games.size(); }
-            @Override public Object getItem(int position) { return games.get(position); }
-            @Override public long getItemId(int position) { return position; }
-
-            @Override public View getView(int position, View old, ViewGroup parent) {
-                Cell cell = old == null ? new Cell() : (Cell) old.getTag();
-                Library.Game game = games.get(position);
-                Bitmap image = cover(game.name);
-                if (image == null) {
-                    cell.image.setImageDrawable(null);
-                } else {
-                    BitmapDrawable drawable = new BitmapDrawable(getResources(), image);
-                    drawable.setFilterBitmap(image.getWidth() != 240); // layar GBA tetap tajam
-                    cell.image.setImageDrawable(drawable);
-                }
-                cell.letter.setText(image == null ? game.title().substring(0, 1).toUpperCase(Locale.ROOT) : "");
-                cell.name.setText(game.title());
-                cell.view.setBackground(ui.shape(
-                        game.name.equals(selected) ? Ui.ACCENT : Ui.BAR, 6));
-                return cell.view;
-            }
-        };
-    }
-
-    private final class Cell {
-        final LinearLayout view = ui.column();
-        final ImageView image = new ImageView(MainActivity.this);
-        final TextView letter = ui.dim("");
-        final TextView name = ui.text("");
-
-        Cell() {
-            view.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
-            view.setLayoutParams(new AbsListView.LayoutParams(Ui.MATCH, Ui.WRAP));
-            FrameLayout frame = new FrameLayout(MainActivity.this);
-            frame.setBackgroundColor(0xFF000000);
-            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            frame.addView(image, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-            letter.setTextSize(30);
-            letter.setGravity(Gravity.CENTER);
-            frame.addView(letter, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-            view.addView(frame, new LinearLayout.LayoutParams(Ui.MATCH, ui.dp(80)));
-            name.setTextSize(11);
-            name.setLines(2);
-            name.setEllipsize(TextUtils.TruncateAt.END);
-            name.setGravity(Gravity.CENTER);
-            view.addView(name);
-            view.setTag(this);
-        }
-    }
-
-    private Bitmap cover(String game) {
-        File file = covers.file(game);
-        if (file == null) return null;
-        String key = file.getPath() + ":" + file.lastModified() + ":" + file.length();
-        Bitmap image = images.get(key);
-        if (image == null) {
-            image = BitmapFactory.decodeFile(file.getPath());
-            if (image != null) images.put(key, image);
-        }
-        return image;
+    private void appearanceDialog() {
+        LinearLayout box = ui.column();
+        box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        box.addView(ui.text("Warna tema"));
+        final Spinner color = ui.spinner(Ui.theme, Ui.THEME_LABELS);
+        box.addView(color);
+        box.addView(ui.text("Tampilan daftar game"));
+        final Spinner style = ui.spinner(Ui.layout, Ui.LAYOUT_LABELS);
+        box.addView(style);
+        // warna teks mengikuti tema dialog saat ini
+        new AlertDialog.Builder(this)
+                .setTitle("Tema")
+                .setView(ui.scroll(box))
+                .setPositiveButton("Pakai", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        Ui.store(MainActivity.this, color.getSelectedItemPosition(),
+                                style.getSelectedItemPosition());
+                        preview.stop();
+                        recreate();
+                    }
+                })
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     // --- daftar dan pilihan ---
@@ -245,7 +243,7 @@ public class MainActivity extends Activity {
         }
         empty.setVisibility(games.isEmpty() ? View.VISIBLE : View.GONE);
         rescan.setVisibility(library.hasFolder() ? View.VISIBLE : View.GONE);
-        adapter.notifyDataSetChanged();
+        browser.setGames(games, selected);
         showSelected();
     }
 
@@ -259,7 +257,7 @@ public class MainActivity extends Activity {
     private void select(String name) {
         if (name.equals(selected)) return;
         selected = name;
-        adapter.notifyDataSetChanged();
+        browser.select(name);
         showSelected();
     }
 
@@ -276,7 +274,7 @@ public class MainActivity extends Activity {
             return;
         }
         title.setText(game.title());
-        preview.showStill(cover(game.name));
+        preview.showStill(browser.cover(game.name));
         final String played = game.played == 0 ? "Belum pernah dimainkan" : "Terakhir dimainkan "
                 + new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(new Date(game.played));
         info.setText(played);

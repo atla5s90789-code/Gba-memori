@@ -14,6 +14,12 @@ Tab **Actions** → run terbaru yang sukses → artifact `gba-memori-apk` → ek
 - **CEPAT**: percepat sampai 4x, tanpa suara. Kecepatan nyata tergantung HP.
 - Gamepad dan keyboard juga didukung.
 
+## Tema aplikasi
+Tombol **Tema** di daftar game mengatur warna (Konsol Gelap, Konsol Terang, Ungu Senja,
+Teal Klasik) dan tampilan: **Beranda konsol** (bawaan; pratinjau besar dengan rak cover yang
+digeser ke samping) atau **Kisi**. Warna berlaku juga untuk menu dan panel memori.
+Semua desain dibuat sendiri. Tema tombol layar saat bermain diatur terpisah.
+
 ## Daftar game
 - Folder dibaca sampai 4 tingkat subfolder. ROM baru disalin ke aplikasi saat pertama kali dipilih.
   Sesudah menambah file ke folder, ketuk **Pindai**. Dari ZIP diambil file `.gba` pertama.

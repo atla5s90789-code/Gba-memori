@@ -48,7 +48,7 @@ final class GameMenu {
     }
 
     void show(int firstTab, final Runnable onClose) {
-        dialog = new Dialog(activity, android.R.style.Theme_Material_NoActionBar);
+        dialog = new Dialog(activity, Ui.screenStyle());
         LinearLayout root = ui.column();
         root.setBackgroundColor(Ui.BACKGROUND);
 
@@ -179,6 +179,7 @@ final class GameMenu {
         frame.addView(picture(image), new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         if (image == null) {
             TextView empty = ui.dim(filled ? "tanpa gambar" : "+ simpan");
+            empty.setTextColor(0xFFB0B6BF); // di atas kotak hitam pada semua tema
             empty.setGravity(Gravity.CENTER);
             frame.addView(empty, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         }
@@ -203,7 +204,7 @@ final class GameMenu {
     }
 
     private AlertDialog.Builder builder(String title) {
-        return new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
+        return new AlertDialog.Builder(activity, Ui.dialogStyle()).setTitle(title);
     }
 
     private void slotMenu(final int slot) {

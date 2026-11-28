@@ -97,7 +97,7 @@ final class QueryDialog {
         body.addView(pad.view, ui.weight(1));
 
         final AlertDialog dialog = new AlertDialog.Builder(activity,
-                android.R.style.Theme_Material_Dialog_Alert)
+                Ui.dialogStyle())
                 .setTitle(isNew ? "Cari baru" : "Saring hasil")
                 .setView(body)
                 .setPositiveButton(isNew ? "Cari" : "Saring", null)
