@@ -10,9 +10,22 @@ Tab **Actions** → run terbaru yang sukses → artifact `gba-memori-apk` → ek
 
 ## Bermain
 - **Tambah ROM (.gba)** lalu ketuk nama ROM. Tekan lama untuk menghapus.
-- **SIMPAN / MUAT**: satu slot save state per game. Save di dalam game disimpan otomatis.
+- **SIMPAN / MUAT**: save state cepat ke slot pilihan. Save di dalam game disimpan otomatis.
 - **CEPAT**: percepat sampai 4x, tanpa suara. Kecepatan nyata tergantung HP.
 - Gamepad dan keyboard juga didukung.
+
+## Save state dan rewind
+Tombol **MENU** membuka tiga tab; tombol **REWIND** langsung ke tab Rewind. Game dijeda selama menu terbuka.
+
+- **State**: 10 slot bergambar dan bertanggal, ditambah slot *Otomatis* bila ada.
+  State satu slot dari versi lama menjadi Slot 1 (tanpa gambar sampai disimpan ulang).
+- **Rewind**: pilih titik lewat geseran atau deretan gambar, lalu *Kembali ke titik ini*.
+- **Pengaturan**: slot cepat, konfirmasi muat, simpan dan muat otomatis, jarak dan jumlah rekaman rewind.
+- **Batalkan muat / rewind terakhir** mengembalikan kondisi sebelumnya (satu tingkat).
+
+Rekaman rewind disimpan di RAM (bawaan: tiap 1 detik, 60 gambar, kira-kira 32 MB) dan hilang
+saat game ditutup. Rewind memutar balik kondisi konsol, tetapi tidak file save dalam game.
+Simpan otomatis baru aktif setelah sekitar 10 detik bermain.
 
 ## Mencari memori
 Ketuk **ikon kaca pembesar** (bisa digeser). Game dijeda selama panel terbuka.

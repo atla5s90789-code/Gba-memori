@@ -33,9 +33,8 @@ FN(jint, runFrame)(JNIEnv* env, jclass, jint keys, jshortArray audio) {
     return static_cast<jint>(frames);
 }
 
-FN(void, copyVideo)(JNIEnv* env, jclass, jobject bitmap) {
-    LOCK;
-    if (!gEmu.isOpen()) return;
+// Menyalin gambar 240x160 ke bitmap ARGB_8888.
+static void toBitmap(JNIEnv* env, const uint32_t* source, jobject bitmap) {
     AndroidBitmapInfo info;
     void* pixels = nullptr;
     if (AndroidBitmap_getInfo(env, bitmap, &info) || info.width != Emulator::WIDTH
@@ -43,13 +42,40 @@ FN(void, copyVideo)(JNIEnv* env, jclass, jobject bitmap) {
             || AndroidBitmap_lockPixels(env, bitmap, &pixels)) {
         return;
     }
-    const uint32_t* source = gEmu.video();
     for (int y = 0; y < Emulator::HEIGHT; ++y) {
         uint32_t* row = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels) + y * info.stride);
         for (int x = 0; x < Emulator::WIDTH; ++x) row[x] = source[y * Emulator::WIDTH + x] | 0xFF000000u;
     }
     AndroidBitmap_unlockPixels(env, bitmap);
 }
+
+FN(void, copyVideo)(JNIEnv* env, jclass, jobject bitmap) {
+    LOCK;
+    if (gEmu.isOpen()) toBitmap(env, gEmu.video(), bitmap);
+}
+
+FN(void, configureRewind)(JNIEnv*, jclass, jint interval, jint capacity) {
+    LOCK;
+    gEmu.configureRewind(interval, capacity);
+}
+FN(jlongArray, rewindIds)(JNIEnv* env, jclass) {
+    LOCK;
+    std::vector<int64_t> ids = gEmu.rewindIds();
+    std::vector<jlong> out(ids.begin(), ids.end());
+    jlongArray result = env->NewLongArray(static_cast<jsize>(out.size()));
+    env->SetLongArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+    return result;
+}
+FN(jlong, framesAgo)(JNIEnv*, jclass, jlong id) { LOCK; return gEmu.framesAgo(id); }
+FN(jboolean, rewindImage)(JNIEnv* env, jclass, jlong id, jobject bitmap) {
+    LOCK;
+    const uint32_t* image = gEmu.rewindImage(id);
+    if (image) toBitmap(env, image, bitmap);
+    return image != nullptr;
+}
+FN(jboolean, rewindTo)(JNIEnv*, jclass, jlong id) { LOCK; return gEmu.rewindTo(id); }
+FN(jboolean, canUndoLoad)(JNIEnv*, jclass) { LOCK; return gEmu.canUndoLoad(); }
+FN(jboolean, undoLoad)(JNIEnv*, jclass) { LOCK; return gEmu.undoLoad(); }
 
 FN(jboolean, saveState)(JNIEnv* env, jclass, jstring path) { LOCK; Utf p(env, path); return gEmu.saveState(p.c); }
 FN(jboolean, loadState)(JNIEnv* env, jclass, jstring path) { LOCK; Utf p(env, path); return gEmu.loadState(p.c); }

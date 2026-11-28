@@ -125,6 +125,56 @@ int main(int argc, char** argv) {
     run(e, 0, 3); run(e, A, 3);
     CHECK(e.memory.read(HP, 4, v) && v == 998);
 
+    // slot: muat bisa dibatalkan
+    CHECK(e.memory.write(HP, 4, 55));
+    CHECK(e.loadState(argv[3]) && e.memory.read(HP, 4, v) && v == 98);
+    CHECK(e.canUndoLoad() && e.undoLoad() && e.memory.read(HP, 4, v) && v == 55);
+    CHECK(!e.canUndoLoad() && !e.undoLoad());
+    CHECK(!e.loadState("/tidak/ada") && !e.canUndoLoad());
+
+    // rewind: rekam tiap 10 frame, paling banyak 5
+    auto hp = [&]() { uint32_t x = 0; e.memory.read(HP, 4, x); return x; };
+    CHECK(e.rewindIds().empty());  // mati secara bawaan
+    e.configureRewind(10, 5);
+    run(e, 0, 5);  // lepaskan A agar tekanan berikutnya dihitung
+    e.configureRewind(0, 0);
+    e.configureRewind(10, 5);
+    CHECK(e.memory.write(HP, 4, 500));
+    std::vector<uint32_t> values;
+    for (int i = 0; i < 8; ++i) {
+        run(e, A, 3); run(e, 0, 7);  // HP turun 1 tiap putaran
+        values.push_back(hp());
+    }
+    CHECK(values.front() == 499 && values.back() == 492);
+    std::vector<int64_t> ids = e.rewindIds();
+    CHECK(ids.size() == 5);
+    for (size_t i = 1; i < ids.size(); ++i) CHECK(ids[i] - ids[i - 1] == 10);
+    CHECK(e.framesAgo(ids.back()) < 10 && e.framesAgo(ids.front()) >= 40);
+    CHECK(e.rewindImage(ids[0]) && !e.rewindImage(-5) && !e.rewindTo(-5));
+    CHECK((e.rewindImage(ids[0])[0] & 0x00FFFFFF) != 0);  // gambar ikut terekam
+    CHECK(e.rewindTo(ids[1]));
+    uint32_t atTarget = hp();
+    CHECK(atTarget > 492 && atTarget < 499);
+    CHECK(e.rewindIds().size() == 2 && e.framesAgo(ids[1]) == 0);
+    // batalkan rewind, termasuk setelah bermain sebentar
+    run(e, 0, 25);
+    CHECK(e.undoLoad() && hp() == 492);
+    CHECK(e.rewindIds() == ids);
+    // rewind lalu lanjut bermain dari titik itu
+    CHECK(e.rewindTo(ids[2]));
+    uint32_t base = hp();
+    run(e, 0, 3); run(e, A, 3); run(e, 0, 20);
+    CHECK(hp() == base - 1);
+    std::vector<int64_t> after = e.rewindIds();
+    for (size_t i = 1; i < after.size(); ++i) CHECK(after[i] > after[i - 1]);
+    e.configureRewind(10, 5);  // pengaturan sama tidak menghapus rekaman
+    CHECK(e.rewindIds() == after);
+    e.configureRewind(0, 5);
+    run(e, 0, 30);
+    CHECK(e.rewindIds().empty() && !e.canUndoLoad());
+    e.configureRewind(10, 5);
+    run(e, 0, 30);
+
     std::vector<int16_t> audio(8192);
     e.readAudio(audio.data(), 4096);
     e.runFrame(0);
@@ -134,5 +184,6 @@ int main(int argc, char** argv) {
     e.close();
     CHECK(!e.isOpen() && e.memory.start(4, false, 3, MemSearch::UNKNOWN, 0, 0) == 0);
     CHECK(e.open(argv[1], argv[2], 44100));  // buka ulang
+    CHECK(e.rewindIds().empty() && !e.canUndoLoad());
     std::puts("SEMUA UJI LULUS");
 }

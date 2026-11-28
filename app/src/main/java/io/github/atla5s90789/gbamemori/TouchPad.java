@@ -15,7 +15,7 @@ final class TouchPad extends View {
     // bit tombol sesuai urutan GBA
     static final int A = 1, B = 2, SELECT = 4, START = 8, RIGHT = 16, LEFT = 32,
             UP = 64, DOWN = 128, R = 256, L = 512;
-    static final int SAVE = 2, LOAD = 3, FAST = 4;
+    static final int SAVE = 2, LOAD = 3, FAST = 4, REWIND = 5, MENU = 6;
 
     interface Listener {
         void onKeys(int keys);
@@ -58,9 +58,12 @@ final class TouchPad extends View {
         add("R", R, w - 2.6f * u, h - 6.8f * u, 2.4f * u, 1.2f * u);
         add("SELECT", SELECT, w / 2f - 2.5f * u, h - 1.1f * u, 2.3f * u, 0.9f * u);
         add("START", START, w / 2f + 0.2f * u, h - 1.1f * u, 2.3f * u, 0.9f * u);
-        command("CEPAT", FAST, 0.2f * u, 1.5f * u, 2.4f * u, 1.1f * u);
-        command("SIMPAN", SAVE, w - 2.6f * u, 0.2f * u, 2.4f * u, 1.1f * u);
-        command("MUAT", LOAD, w - 2.6f * u, 1.5f * u, 2.4f * u, 1.1f * u);
+        // baris teratas kiri dibiarkan untuk ikon melayang; semua berakhir di atas tombol L dan R
+        command("CEPAT", FAST, 0.2f * u, 1.35f * u, 2.4f * u, 0.85f * u);
+        command("REWIND", REWIND, 0.2f * u, 2.28f * u, 2.4f * u, 0.85f * u);
+        command("SIMPAN", SAVE, w - 2.6f * u, 0.15f * u, 2.4f * u, 0.9f * u);
+        command("MUAT", LOAD, w - 2.6f * u, 1.18f * u, 2.4f * u, 0.9f * u);
+        command("MENU", MENU, w - 2.6f * u, 2.21f * u, 2.4f * u, 0.9f * u);
     }
 
     private void add(String label, int bits, float x, float y, float w, float h) {

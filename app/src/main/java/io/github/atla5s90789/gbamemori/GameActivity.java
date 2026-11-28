@@ -28,6 +28,7 @@ import java.io.File;
 public class GameActivity extends Activity implements TouchPad.Listener {
     static final String EXTRA_ROM = "rom";
     private static final int RATE = 44100;
+    private static final int AUTO_SAVE_AFTER = 600; // sekitar 10 detik permainan
 
     private SurfaceView surface;
     private final Object surfaceLock = new Object();
@@ -42,6 +43,10 @@ public class GameActivity extends Activity implements TouchPad.Listener {
     private boolean resumed;   // dijaga pauseLock
     private boolean panelOpen; // dijaga pauseLock
     private SearchPanel panel;
+    private GameMenu menu;
+    private StateStore states;
+    private Settings settings;
+    private volatile int framesRun; // untuk menahan simpan otomatis di detik-detik awal
 
     @Override
     protected void onCreate(Bundle state) {
@@ -77,6 +82,18 @@ public class GameActivity extends Activity implements TouchPad.Listener {
         });
         setContentView(root);
         panel = new SearchPanel(this, romName);
+        states = new StateStore(this, romName);
+        settings = new Settings(this);
+        menu = new GameMenu(this, states, settings);
+        settings.applyRewind();
+        if (settings.autoLoad && states.exists(StateStore.AUTO)) {
+            if (states.load(StateStore.AUTO)) {
+                framesRun = AUTO_SAVE_AFTER;
+                toast("State otomatis dimuat");
+            } else {
+                toast("State otomatis gagal dimuat");
+            }
+        }
 
         running = true;
         thread = new Thread(new Runnable() {
@@ -126,6 +143,7 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             int count = 0;
             for (int i = 0; i < (speedUp ? 4 : 1); ++i) {
                 count = Native.runFrame(touchKeys | padKeys, samples);
+                if (framesRun < AUTO_SAVE_AFTER) ++framesRun;
             }
             Native.copyVideo(frame);
             synchronized (surfaceLock) {
@@ -194,6 +212,11 @@ public class GameActivity extends Activity implements TouchPad.Listener {
         touchKeys = 0;
         padKeys = 0;
         setPaused(false, null);
+        // hanya bila thread sudah jalan, yaitu game berhasil dibuka
+        if (thread != null && settings.autoSave && framesRun >= AUTO_SAVE_AFTER
+                && !states.save(StateStore.AUTO)) {
+            toast("Simpan otomatis gagal");
+        }
         super.onPause();
     }
 
@@ -218,47 +241,76 @@ public class GameActivity extends Activity implements TouchPad.Listener {
 
     @Override
     public void onCommand(int command) {
-        String state = new File(dir("states"), romName + ".ss").getPath();
         switch (command) {
             case TouchPad.SAVE:
-                toast(Native.saveState(state) ? "State disimpan" : "Gagal menyimpan state");
+                toast(states.save(settings.quickSlot)
+                        ? "Disimpan di " + StateStore.name(settings.quickSlot) : "Gagal menyimpan state");
                 break;
             case TouchPad.LOAD:
-                confirmLoad(state);
+                quickLoad();
                 break;
             case TouchPad.FAST:
                 fast = !fast;
                 toast(fast ? "Percepat: aktif" : "Percepat: mati");
                 break;
+            case TouchPad.REWIND:
+                openMenu(GameMenu.REWIND);
+                break;
+            case TouchPad.MENU:
+                openMenu(GameMenu.STATE);
+                break;
         }
     }
 
-    private void openMemory() {
+    private final Runnable resume = new Runnable() {
+        @Override public void run() { setPaused(null, false); }
+    };
+
+    /** Menjeda game untuk membuka panel; false bila panel lain sudah terbuka. */
+    private boolean pauseForPanel() {
         synchronized (pauseLock) {
-            if (panelOpen) return; // ketukan ganda tidak membuka dua panel
+            if (panelOpen) return false; // ketukan ganda tidak membuka dua panel
         }
         touchKeys = 0;
         padKeys = 0;
         setPaused(null, true);
-        panel.show(new Runnable() {
-            @Override public void run() { setPaused(null, false); }
-        });
+        return true;
     }
 
-    private void confirmLoad(final String state) {
-        if (!new File(state).isFile()) {
-            toast("Belum ada state tersimpan");
+    private void openMemory() {
+        if (pauseForPanel()) panel.show(resume);
+    }
+
+    private void openMenu(int tab) {
+        if (pauseForPanel()) menu.show(tab, resume);
+    }
+
+    private void quickLoad() {
+        final int slot = settings.quickSlot;
+        if (!states.exists(slot)) {
+            toast(StateStore.name(slot) + " masih kosong");
             return;
         }
+        if (!settings.confirmLoad) {
+            load(slot);
+            return;
+        }
+        if (!pauseForPanel()) return;
         new AlertDialog.Builder(this)
-                .setMessage("Muat state? Progres sejak disimpan akan hilang.")
+                .setMessage("Muat " + StateStore.name(slot) + " (" + states.time(slot) + ")?")
                 .setPositiveButton("Muat", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        toast(Native.loadState(state) ? "State dimuat" : "Gagal memuat state");
-                    }
+                    @Override public void onClick(DialogInterface d, int w) { load(slot); }
                 })
                 .setNegativeButton("Batal", null)
+                .setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override public void onDismiss(DialogInterface d) { resume.run(); }
+                })
                 .show();
+    }
+
+    private void load(int slot) {
+        toast(states.load(slot) ? StateStore.name(slot) + " dimuat. Bisa dibatalkan dari MENU."
+                : "Gagal memuat state");
     }
 
     private void toast(String text) {

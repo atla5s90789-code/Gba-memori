@@ -1,6 +1,7 @@
 #include "emulator.h"
 
 #include <fcntl.h>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -61,6 +62,8 @@ bool Emulator::open(const char* romPath, const char* savePath, int sampleRate) {
 void Emulator::close() {
     if (!core_) return;
     memory.setRegions({});
+    resetHistory();
+    frame_ = 0;
     mCoreConfigDeinit(&core_->config);
     core_->deinit(core_);
     core_ = nullptr;
@@ -72,6 +75,12 @@ void Emulator::runFrame(uint32_t keys) {
     memory.applyFrozen();
     core_->runFrame(core_);
     memory.applyFrozen();
+    ++frame_;
+    if (interval_ > 0 && capacity_ > 0
+            && (history_.empty() || frame_ - history_.back().id >= interval_)) {
+        history_.push_back(capture());
+        trimHistory();
+    }
 }
 
 size_t Emulator::readAudio(int16_t* out, size_t maxFrames) {
@@ -99,7 +108,106 @@ bool Emulator::loadState(const char* path) {
     if (!core_) return false;
     VFile* vf = VFileOpen(path, O_RDONLY);
     if (!vf) return false;
+    Snapshot before = capture();
     bool ok = mCoreLoadStateNamed(core_, vf, SAVESTATE_RTC);
     vf->close(vf);
+    if (ok) {
+        backup_ = std::move(before);
+        removed_.clear();
+        rewoundTo_ = -1;
+        hasBackup_ = true;
+        memory.applyFrozen();
+    }
     return ok;
+}
+
+Emulator::Snapshot Emulator::capture() const {
+    Snapshot s;
+    s.id = frame_;
+    s.state.resize(core_->stateSize(core_));
+    core_->saveState(core_, s.state.data());
+    s.video = video_;
+    return s;
+}
+
+bool Emulator::restore(const Snapshot& s) {
+    if (!core_->loadState(core_, s.state.data())) return false;
+    // disalin ke buffer yang sama karena inti memegang alamatnya
+    std::copy(s.video.begin(), s.video.end(), video_.begin());
+    memory.applyFrozen();
+    return true;
+}
+
+void Emulator::resetHistory() {
+    history_.clear();
+    removed_.clear();
+    backup_ = Snapshot();
+    hasBackup_ = false;
+    rewoundTo_ = -1;
+}
+
+void Emulator::trimHistory() {
+    while (history_.size() > capacity_) history_.pop_front();
+}
+
+void Emulator::configureRewind(int intervalFrames, int capacity) {
+    int interval = intervalFrames > 0 && capacity > 0 ? intervalFrames : 0;
+    size_t size = interval ? static_cast<size_t>(capacity) : 0;
+    if (interval == interval_ && size == capacity_) return;
+    interval_ = interval;
+    capacity_ = size;
+    resetHistory();
+}
+
+std::vector<int64_t> Emulator::rewindIds() const {
+    std::vector<int64_t> ids;
+    for (const Snapshot& s : history_) ids.push_back(s.id);
+    return ids;
+}
+
+const Emulator::Snapshot* Emulator::find(int64_t id) const {
+    for (const Snapshot& s : history_) {
+        if (s.id == id) return &s;
+    }
+    return nullptr;
+}
+
+const uint32_t* Emulator::rewindImage(int64_t id) const {
+    const Snapshot* s = find(id);
+    return s ? s->video.data() : nullptr;
+}
+
+bool Emulator::rewindTo(int64_t id) {
+    const Snapshot* target = core_ ? find(id) : nullptr;
+    if (!target) return false;
+    Snapshot before = capture();
+    if (!restore(*target)) return false;
+    backup_ = std::move(before);
+    removed_.clear();
+    while (!history_.empty() && history_.back().id > id) {
+        removed_.push_back(std::move(history_.back()));
+        history_.pop_back();
+    }
+    frame_ = id;
+    rewoundTo_ = id;
+    hasBackup_ = true;
+    return true;
+}
+
+bool Emulator::undoLoad() {
+    if (!core_ || !hasBackup_ || !restore(backup_)) return false;
+    if (rewoundTo_ >= 0) {
+        // buang rekaman sesudah rewind, lalu kembalikan rekaman yang dipotong
+        while (!history_.empty() && history_.back().id > rewoundTo_) history_.pop_back();
+        while (!removed_.empty()) {
+            history_.push_back(std::move(removed_.back()));
+            removed_.pop_back();
+        }
+        frame_ = backup_.id;
+        trimHistory();
+    }
+    backup_ = Snapshot();
+    hasBackup_ = false;
+    rewoundTo_ = -1;
+    return true;
 }

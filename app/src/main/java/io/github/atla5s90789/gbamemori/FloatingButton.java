@@ -35,7 +35,7 @@ final class FloatingButton {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b,
                                                  int ol, int ot, int or, int ob) {
                 icon.setTranslationX(prefs.getFloat("x", 0.01f) * Math.max(0, r - l - size));
-                icon.setTranslationY(prefs.getFloat("y", 0.03f) * Math.max(0, b - t - size));
+                icon.setTranslationY(prefs.getFloat("y", 0.01f) * Math.max(0, b - t - size));
             }
         });
 

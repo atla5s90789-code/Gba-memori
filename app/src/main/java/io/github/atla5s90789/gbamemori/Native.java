@@ -14,6 +14,13 @@ final class Native {
     static native void copyVideo(android.graphics.Bitmap bitmap);
     static native boolean saveState(String path);
     static native boolean loadState(String path);
+    static native void configureRewind(int intervalFrames, int capacity);
+    static native long[] rewindIds();
+    static native long framesAgo(long id);
+    static native boolean rewindImage(long id, android.graphics.Bitmap bitmap);
+    static native boolean rewindTo(long id);
+    static native boolean canUndoLoad();
+    static native boolean undoLoad();
 
     static native int searchStart(int width, boolean signed, int regions, int op, long a, long b);
     static native int searchSequence(int width, boolean signed, int regions, boolean[] any, long[] values);
