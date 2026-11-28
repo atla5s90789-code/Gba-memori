@@ -12,6 +12,12 @@ final class Settings {
     // perkiraan memori per rekaman: state GBA sekitar 388 KB ditambah gambar 150 KB
     static final double MEGABYTES_PER_SNAPSHOT = 0.54;
 
+    // ukuran gambar di layar
+    static final int FIT = 0, INTEGER = 1, STRETCH = 2;
+    static final int NO_EFFECT = 0, SCANLINES = 1, LCD_GRID = 2;
+
+    int screenSize, upscale, effect; // upscale: 0..3 berarti 1x..4x
+    boolean smooth;
     boolean rewind, confirmLoad, autoSave, autoLoad;
     int interval, count, quickSlot;
 
@@ -19,6 +25,10 @@ final class Settings {
 
     Settings(Context context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        screenSize = clamp(prefs.getInt("screenSize", FIT), 3);
+        upscale = clamp(prefs.getInt("upscale", 0), 4);
+        effect = clamp(prefs.getInt("effect", NO_EFFECT), 3);
+        smooth = prefs.getBoolean("smooth", false);
         rewind = prefs.getBoolean("rewind", true);
         interval = clamp(prefs.getInt("interval", 1), INTERVAL_SECONDS.length);
         count = clamp(prefs.getInt("count", 1), COUNTS.length);
@@ -33,7 +43,9 @@ final class Settings {
     }
 
     void save() {
-        prefs.edit().putBoolean("rewind", rewind).putInt("interval", interval)
+        prefs.edit().putInt("screenSize", screenSize).putInt("upscale", upscale)
+                .putInt("effect", effect).putBoolean("smooth", smooth)
+                .putBoolean("rewind", rewind).putInt("interval", interval)
                 .putInt("count", count).putInt("quickSlot", quickSlot)
                 .putBoolean("confirmLoad", confirmLoad).putBoolean("autoSave", autoSave)
                 .putBoolean("autoLoad", autoLoad).apply();

@@ -14,6 +14,7 @@ final class Native {
     static native void copyVideo(android.graphics.Bitmap bitmap);
     static native boolean saveState(String path);
     static native boolean loadState(String path);
+    static native void renderVideo(android.graphics.Bitmap bitmap, int factor);
     static native void configureRewind(int intervalFrames, int capacity);
     static native long[] rewindIds();
     static native long framesAgo(long id);

@@ -401,6 +401,22 @@ final class GameMenu {
         LinearLayout list = ui.column();
         list.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(16));
 
+        list.addView(heading("Tampilan"));
+        list.addView(choice("Peningkatan gambar", settings.upscale, new Pick() {
+            public void set(int p) { settings.upscale = p; }
+        }, "Asli (1x)", "Scale2x", "Scale3x", "Scale4x (paling berat)"));
+        list.addView(choice("Ukuran layar", settings.screenSize, new Pick() {
+            public void set(int p) { settings.screenSize = p; }
+        }, "Pas layar (rasio asli)", "Kelipatan bulat (piksel rata)", "Penuh (melebar)"));
+        list.addView(choice("Efek layar", settings.effect, new Pick() {
+            public void set(int p) { settings.effect = p; }
+        }, "Tanpa efek", "Garis scanline", "Kisi LCD"));
+        list.addView(option("Haluskan gambar (sedikit buram)", settings.smooth, new Toggle() {
+            public void set(boolean on) { settings.smooth = on; }
+        }));
+        list.addView(ui.dim("Resolusi asli GBA 240\u00D7160. Peningkatan gambar menghaluskan tepi piksel, "
+                + "tidak menambah detail. Kalau game tersendat, turunkan ke Asli."));
+
         list.addView(heading("Save state"));
         String[] slots = new String[StateStore.SLOTS];
         for (int i = 0; i < slots.length; ++i) slots[i] = StateStore.name(i);

@@ -116,8 +116,10 @@ public class GameActivity extends Activity implements TouchPad.Listener {
                 Math.max(minimum, 4096 * 3), AudioTrack.MODE_STREAM);
         boolean sound = audio.getState() == AudioTrack.STATE_INITIALIZED;
         if (sound) audio.play();
-        Bitmap frame = Bitmap.createBitmap(240, 160, Bitmap.Config.ARGB_8888);
-        Paint paint = new Paint(); // tanpa filter agar piksel tetap tajam
+        Bitmap frame = null; // dibuat ulang bila faktor pembesaran berubah
+        Paint paint = new Paint();
+        Paint shade = new Paint();
+        shade.setColor(0x50000000);
         short[] samples = new short[8192];
         Rect target = new Rect();
         double frameMillis = 1000.0 * 280896 / 16777216; // satu frame GBA
@@ -145,9 +147,15 @@ public class GameActivity extends Activity implements TouchPad.Listener {
                 count = Native.runFrame(touchKeys | padKeys, samples);
                 if (framesRun < AUTO_SAVE_AFTER) ++framesRun;
             }
-            Native.copyVideo(frame);
+            // pengaturan hanya berubah saat game dijeda
+            int factor = settings.upscale + 1;
+            if (frame == null || frame.getWidth() != 240 * factor) {
+                frame = Bitmap.createBitmap(240 * factor, 160 * factor, Bitmap.Config.ARGB_8888);
+            }
+            paint.setFilterBitmap(settings.smooth);
+            Native.renderVideo(frame, factor);
             synchronized (surfaceLock) {
-                if (surfaceReady) draw(frame, paint, target);
+                if (surfaceReady) draw(frame, paint, shade, target);
             }
             if (!speedUp) {
                 // Suara tidak memblokir; kecepatan diatur oleh jam.
@@ -169,19 +177,42 @@ public class GameActivity extends Activity implements TouchPad.Listener {
         audio.write(samples, 0, length, AudioTrack.WRITE_NON_BLOCKING);
     }
 
-    private void draw(Bitmap frame, Paint paint, Rect target) {
+    private void draw(Bitmap frame, Paint paint, Paint shade, Rect target) {
         SurfaceHolder holder = surface.getHolder();
         if (!holder.getSurface().isValid()) return;
         Canvas canvas = holder.getSurface().lockHardwareCanvas();
         try {
             canvas.drawColor(Color.BLACK);
             float scale = Math.min(canvas.getWidth() / 240f, canvas.getHeight() / 160f);
+            if (settings.screenSize == Settings.INTEGER && scale >= 1) scale = (float) Math.floor(scale);
             int w = Math.round(240 * scale), h = Math.round(160 * scale);
+            if (settings.screenSize == Settings.STRETCH) {
+                w = canvas.getWidth();
+                h = canvas.getHeight();
+            }
             int x = (canvas.getWidth() - w) / 2, y = (canvas.getHeight() - h) / 2;
             target.set(x, y, x + w, y + h);
             canvas.drawBitmap(frame, null, target, paint);
+            drawEffect(canvas, shade, target);
         } finally {
             holder.getSurface().unlockCanvasAndPost(canvas);
+        }
+    }
+
+    /** Garis gelap di antara piksel asli GBA; dilewati bila gambar terlalu kecil. */
+    private void drawEffect(Canvas canvas, Paint shade, Rect area) {
+        float cellW = area.width() / 240f, cellH = area.height() / 160f;
+        if (settings.effect == Settings.NO_EFFECT || cellW < 3 || cellH < 3) return;
+        boolean grid = settings.effect == Settings.LCD_GRID;
+        float thickness = Math.max(1, (float) Math.floor(cellH / (grid ? 6 : 3)));
+        for (int y = 1; y <= 160; ++y) {
+            float bottom = area.top + y * cellH;
+            canvas.drawRect(area.left, bottom - thickness, area.right, bottom, shade);
+        }
+        if (!grid) return;
+        for (int x = 1; x <= 240; ++x) {
+            float right = area.left + x * cellW;
+            canvas.drawRect(right - thickness, area.top, right, area.bottom, shade);
         }
     }
 

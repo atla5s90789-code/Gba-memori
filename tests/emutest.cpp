@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <vector>
 #include "emulator.h"
+#include "upscale.h"
 
 #define CHECK(x) do { if (!(x)) { std::printf("GAGAL baris %d: %s\n", __LINE__, #x); std::exit(1); } } while (0)
 
@@ -90,8 +91,34 @@ static void testSearch() {
     CHECK(ram[8] == 0);
 }
 
+static void testUpscale() {
+    std::vector<uint32_t> scratch;
+    // warna polos tetap polos pada semua faktor, tanpa menulis di luar gambar
+    for (int f = 1; f <= 4; ++f) {
+        std::vector<uint32_t> src(6 * 4, 7), dst((6 * f + 3) * 4 * f, 99);
+        upscale(src.data(), 6, 4, f, dst.data(), 6 * f + 3, scratch);
+        for (int y = 0; y < 4 * f; ++y) {
+            for (int x = 0; x < 6 * f + 3; ++x) CHECK(dst[y * (6 * f + 3) + x] == (x < 6 * f ? 7u : 99u));
+        }
+    }
+    // faktor 1 menyalin apa adanya
+    std::vector<uint32_t> src = { 1, 2, 3, 4 }, one(4);
+    upscale(src.data(), 2, 2, 1, one.data(), 2, scratch);
+    CHECK(one == src);
+    // tepi diagonal dihaluskan: sudut piksel tengah mengikuti tetangga yang sama
+    std::vector<uint32_t> diagonal = { 0, 1, 0,
+                                       1, 0, 0,
+                                       0, 0, 0 };
+    std::vector<uint32_t> two(36), three(81);
+    upscale(diagonal.data(), 3, 3, 2, two.data(), 6, scratch);
+    CHECK(two[2 * 6 + 2] == 1 && two[2 * 6 + 3] == 0 && two[3 * 6 + 2] == 0 && two[3 * 6 + 3] == 0);
+    upscale(diagonal.data(), 3, 3, 3, three.data(), 9, scratch);
+    CHECK(three[3 * 9 + 3] == 1 && three[4 * 9 + 4] == 0 && three[5 * 9 + 5] == 0);
+}
+
 int main(int argc, char** argv) {
     testSearch();
+    testUpscale();
     CHECK(argc == 4);
     Emulator e;
     CHECK(e.open(argv[1], argv[2], 44100));

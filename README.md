@@ -27,6 +27,11 @@ Rekaman rewind disimpan di RAM (bawaan: tiap 1 detik, 60 gambar, kira-kira 32 MB
 saat game ditutup. Rewind memutar balik kondisi konsol, tetapi tidak file save dalam game.
 Simpan otomatis baru aktif setelah sekitar 10 detik bermain.
 
+## Tampilan
+Di **MENU → Pengaturan**: peningkatan gambar (asli, Scale2x/3x/4x), ukuran layar (pas, kelipatan
+bulat, penuh), efek scanline atau kisi LCD, dan penghalusan. Resolusi asli GBA tetap 240x160;
+pengaturan ini mengubah cara gambar diperbesar, tidak menambah detail.
+
 ## Mencari memori
 Ketuk **ikon kaca pembesar** (bisa digeser). Game dijeda selama panel terbuka.
 

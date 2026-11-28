@@ -3,6 +3,7 @@
 #include <mutex>
 #include <vector>
 #include "emulator.h"
+#include "upscale.h"
 
 static Emulator gEmu;
 static std::mutex gLock;  // dipakai thread emulator dan thread UI
@@ -52,6 +53,29 @@ static void toBitmap(JNIEnv* env, const uint32_t* source, jobject bitmap) {
 FN(void, copyVideo)(JNIEnv* env, jclass, jobject bitmap) {
     LOCK;
     if (gEmu.isOpen()) toBitmap(env, gEmu.video(), bitmap);
+}
+
+// Gambar diperbesar factor kali (1-4); bitmap harus berukuran 240*factor x 160*factor.
+FN(void, renderVideo)(JNIEnv* env, jclass, jobject bitmap, jint factor) {
+    LOCK;
+    if (!gEmu.isOpen() || factor < 1 || factor > 4) return;
+    AndroidBitmapInfo info;
+    void* pixels = nullptr;
+    if (AndroidBitmap_getInfo(env, bitmap, &info)
+            || info.width != static_cast<uint32_t>(Emulator::WIDTH * factor)
+            || info.height != static_cast<uint32_t>(Emulator::HEIGHT * factor)
+            || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888
+            || AndroidBitmap_lockPixels(env, bitmap, &pixels)) {
+        return;
+    }
+    static std::vector<uint32_t> scratch;
+    uint32_t* out = static_cast<uint32_t*>(pixels);
+    const size_t stride = info.stride / 4;
+    upscale(gEmu.video(), Emulator::WIDTH, Emulator::HEIGHT, factor, out, stride, scratch);
+    for (uint32_t y = 0; y < info.height; ++y) {
+        for (uint32_t x = 0; x < info.width; ++x) out[y * stride + x] |= 0xFF000000u;
+    }
+    AndroidBitmap_unlockPixels(env, bitmap);
 }
 
 FN(void, configureRewind)(JNIEnv*, jclass, jint interval, jint capacity) {
