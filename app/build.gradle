@@ -33,3 +33,12 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// Paket skin Tionghoa dibuat dari design/make_tionghoa.py sebelum build (perlu python3, pip, cairosvg, Pillow).
+// Bila python tidak ada, build tetap jalan dan paket itu hanya tampil kosong.
+tasks.register('generateTionghoaSkin', Exec) {
+    workingDir rootDir
+    commandLine 'sh', '-c', 'python3 -m pip install --quiet --break-system-packages cairosvg pillow || python3 -m pip install --quiet cairosvg pillow; python3 design/make_tionghoa.py'
+    ignoreExitValue true
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'generateTionghoaSkin' }
