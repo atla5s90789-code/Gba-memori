@@ -3,6 +3,8 @@ package io.github.atla5s90789.gbamemori;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
@@ -169,11 +171,36 @@ final class Ui {
                     new int[][] { { android.R.attr.state_pressed }, {} }, new int[] { TEXT, ON_ACCENT }));
         }
         b.setBackground(states);
+        // skin tombol menggantikan warna; tulisan diberi bayangan agar tetap terbaca
+        android.graphics.Bitmap skin = SkinStore.load(activity,
+                color == ACCENT ? SkinStore.PRIMARY : SkinStore.BUTTON);
+        if (skin != null) {
+            b.setBackground(skinned(skin));
+            b.setTextColor(0xFFFFFFFF);
+            b.setShadowLayer(dp(2), 0, dp(1), 0xE0000000);
+        }
         b.setClickable(true);
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { action.run(); }
         });
         return b;
+    }
+
+    private StateListDrawable skinned(android.graphics.Bitmap skin) {
+        SkinStore.Stretch normal = new SkinStore.Stretch(activity.getResources(), skin);
+        SkinStore.Stretch pressed = new SkinStore.Stretch(activity.getResources(), skin);
+        pressed.setColorFilter(0xFF999999, PorterDuff.Mode.MULTIPLY);
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[] { android.R.attr.state_pressed }, pressed);
+        states.addState(new int[0], normal);
+        return states;
+    }
+
+    /** Memasang skin latar bila ada, selain itu warna polos. */
+    void backdrop(View view, String slot, int color) {
+        android.graphics.Bitmap skin = SkinStore.load(activity, slot);
+        if (skin == null) view.setBackgroundColor(color);
+        else view.setBackground(new SkinStore.Backdrop(skin, 0x70000000 | (BACKGROUND & 0xFFFFFF)));
     }
 
     TextView button(String label, Runnable action) {

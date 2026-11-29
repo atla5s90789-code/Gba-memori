@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /** Daftar game bergambar dengan pratinjau bergerak. Game baru jalan setelah tombol Mainkan. */
 public class MainActivity extends Activity {
-    private static final int PICK_ROM = 1, PICK_FOLDER = 2, PICK_COVER = 3;
+    private static final int PICK_ROM = 1, PICK_FOLDER = 2, PICK_COVER = 3, PICK_SKIN = 4;
 
     private Ui ui;
     private Library library;
@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     private TextView empty, title, info, rescan, play, coverButton, removeButton;
     private PreviewView preview;
     private volatile String selected; // juga dibaca thread latar
-    private String coverTarget;
+    private String coverTarget, skinTarget;
     private boolean active, launching;
 
     @Override
@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
         if (state != null) {
             selected = state.getString("selected");
             coverTarget = state.getString("coverTarget");
+            skinTarget = state.getString("skinTarget");
         }
         setContentView(layout());
     }
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(state);
         state.putString("selected", selected);
         state.putString("coverTarget", coverTarget);
+        state.putString("skinTarget", skinTarget);
     }
 
     @Override
@@ -114,13 +116,15 @@ public class MainActivity extends Activity {
         rescan = ui.button("↻ Pindai", new Runnable() {
             public void run() { scan(); }
         });
-        TextView appearance = ui.button("Tema", new Runnable() {
-            public void run() { appearanceDialog(); }
+        TextView appearance = ui.button("Kustomisasi", new Runnable() {
+            public void run() { customizeMenu(); }
         });
         LinearLayout bar = ui.row(addFile, addFolder, rescan, appearance);
         bar.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2));
         LinearLayout header = ui.line();
-        header.setBackgroundColor(Ui.BAR);
+        boolean wallpaper = SkinStore.has(this, SkinStore.HOME);
+        // di atas latar bergambar, bar dibuat tembus pandang
+        ui.backdrop(header, SkinStore.HEADER, wallpaper ? 0xB0000000 | (Ui.BAR & 0xFFFFFF) : Ui.BAR);
         if (wide) {
             TextView brand = ui.text(getString(R.string.app_name));
             brand.setTextSize(16);
@@ -188,7 +192,7 @@ public class MainActivity extends Activity {
         }
 
         LinearLayout root = ui.column();
-        root.setBackgroundColor(Ui.BACKGROUND);
+        ui.backdrop(root, SkinStore.HOME, Ui.BACKGROUND);
         root.addView(header);
         if (shelf) {
             root.addView(stage, ui.fill());
@@ -208,6 +212,78 @@ public class MainActivity extends Activity {
         return root;
     }
 
+    private void customizeMenu() {
+        String[] items = { "Tema warna dan susunan beranda",
+                "Tombol game: posisi, ukuran, dan skin", "Skin tampilan aplikasi" };
+        new AlertDialog.Builder(this)
+                .setTitle("Kustomisasi")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which == 0) {
+                            appearanceDialog();
+                        } else if (which == 1) {
+                            preview.stop();
+                            startActivity(new Intent(MainActivity.this, ButtonEditorActivity.class));
+                        } else {
+                            skinMenu();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void skinMenu() {
+        final int count = SkinStore.UI_SLOTS.length;
+        String[] items = new String[count + 1];
+        for (int i = 0; i < count; ++i) {
+            items[i] = SkinStore.UI_LABELS[i]
+                    + (SkinStore.has(this, SkinStore.UI_SLOTS[i]) ? "  ✔ terpasang" : "");
+        }
+        items[count] = "Hapus semua skin tampilan";
+        new AlertDialog.Builder(this)
+                .setTitle("Skin tampilan (ketuk untuk memilih gambar)")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which == count) {
+                            for (String slot : SkinStore.UI_SLOTS) SkinStore.delete(MainActivity.this, slot);
+                            reload();
+                        } else if (SkinStore.has(MainActivity.this, SkinStore.UI_SLOTS[which])) {
+                            skinOptions(which);
+                        } else {
+                            pickSkin(SkinStore.UI_SLOTS[which]);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void skinOptions(final int index) {
+        new AlertDialog.Builder(this)
+                .setTitle(SkinStore.UI_LABELS[index])
+                .setItems(new String[] { "Ganti gambar", "Hapus skin" }, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which == 0) {
+                            pickSkin(SkinStore.UI_SLOTS[index]);
+                        } else {
+                            SkinStore.delete(MainActivity.this, SkinStore.UI_SLOTS[index]);
+                            reload();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void pickSkin(String slot) {
+        skinTarget = slot;
+        pickFile("image/*", PICK_SKIN);
+    }
+
+    /** Membangun ulang tampilan setelah tema atau skin berubah. */
+    private void reload() {
+        preview.stop();
+        recreate();
+    }
+
     private void appearanceDialog() {
         LinearLayout box = ui.column();
         box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
@@ -225,8 +301,7 @@ public class MainActivity extends Activity {
                     @Override public void onClick(DialogInterface d, int w) {
                         Ui.store(MainActivity.this, color.getSelectedItemPosition(),
                                 style.getSelectedItemPosition());
-                        preview.stop();
-                        recreate();
+                        reload();
                     }
                 })
                 .setNegativeButton("Batal", null)
@@ -484,6 +559,19 @@ public class MainActivity extends Activity {
                             ui.toast("Ditambahkan: " + name);
                             selected = name;
                             refresh();
+                        }
+                    };
+                }
+            });
+        } else if (request == PICK_SKIN && skinTarget != null) {
+            final String slot = skinTarget;
+            background(new Job() {
+                public Runnable run() throws IOException {
+                    SkinStore.importImage(getApplicationContext(), slot, uri);
+                    return new Runnable() {
+                        public void run() {
+                            ui.toast("Skin dipasang");
+                            reload();
                         }
                     };
                 }

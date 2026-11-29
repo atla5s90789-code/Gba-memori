@@ -48,6 +48,7 @@ public class GameActivity extends Activity implements TouchPad.Listener {
     private StateStore states;
     private Settings settings;
     private Covers covers;
+    private Bitmap gameSkin; // latar di sekitar layar game, boleh null
     private final ClipRecorder clip = new ClipRecorder();
     private int tick; // penghitung frame untuk turbo; hanya dipakai thread emulator
     private volatile int framesRun; // untuk menahan simpan otomatis di detik-detik awal
@@ -80,6 +81,9 @@ public class GameActivity extends Activity implements TouchPad.Listener {
             @Override public void surfaceDestroyed(SurfaceHolder holder) { setSurfaceReady(false); }
         });
         pad = new TouchPad(this, this);
+        pad.setPadLayout(SkinStore.padLayout(this));
+        SkinStore.applySkins(this, pad);
+        gameSkin = SkinStore.load(this, SkinStore.GAME);
         FrameLayout root = new FrameLayout(this);
         ViewGroup.LayoutParams full = new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -193,6 +197,11 @@ public class GameActivity extends Activity implements TouchPad.Listener {
         Canvas canvas = holder.getSurface().lockHardwareCanvas();
         try {
             canvas.drawColor(Color.BLACK);
+            if (gameSkin != null) {
+                target.set(0, 0, canvas.getWidth(), canvas.getHeight());
+                canvas.drawBitmap(gameSkin, SkinStore.centerCrop(gameSkin, target.width(), target.height()),
+                        target, null);
+            }
             float scale = Math.min(canvas.getWidth() / 240f, canvas.getHeight() / 160f);
             if (settings.screenSize == Settings.INTEGER && scale >= 1) scale = (float) Math.floor(scale);
             int w = Math.round(240 * scale), h = Math.round(160 * scale);

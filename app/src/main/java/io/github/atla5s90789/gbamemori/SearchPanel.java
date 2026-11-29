@@ -75,7 +75,7 @@ final class SearchPanel {
     void show(final Runnable onClose) {
         final Dialog dialog = new Dialog(activity, Ui.screenStyle());
         LinearLayout root = ui.column();
-        root.setBackgroundColor(Ui.BACKGROUND);
+        ui.backdrop(root, SkinStore.MENU, Ui.BACKGROUND);
 
         LinearLayout top = ui.line();
         top.setBackgroundColor(Ui.BAR);

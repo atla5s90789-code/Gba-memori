@@ -50,7 +50,7 @@ final class GameMenu {
     void show(int firstTab, final Runnable onClose) {
         dialog = new Dialog(activity, Ui.screenStyle());
         LinearLayout root = ui.column();
-        root.setBackgroundColor(Ui.BACKGROUND);
+        ui.backdrop(root, SkinStore.MENU, Ui.BACKGROUND);
 
         LinearLayout top = ui.line();
         top.setBackgroundColor(Ui.BAR);

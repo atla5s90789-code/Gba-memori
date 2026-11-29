@@ -28,6 +28,7 @@ final class FloatingButton {
         }
 
         @Override protected void onDraw(Canvas canvas) {
+            if (SkinStore.has(getContext(), SkinStore.SEARCH)) return; // skin menggantikan ikon
             float s = Math.min(getWidth(), getHeight());
             paint.setStrokeWidth(s * 0.08f);
             canvas.drawCircle(s * 0.44f, s * 0.44f, s * 0.17f, paint);
@@ -44,7 +45,8 @@ final class FloatingButton {
         final View icon = new Magnifier(activity);
         GradientDrawable circle = ui.shape(0xCC000000 | (Ui.ACCENT & 0xFFFFFF), 23);
         circle.setStroke(ui.dp(2), 0xCCFFFFFF);
-        icon.setBackground(circle);
+        android.graphics.Bitmap skin = SkinStore.load(activity, SkinStore.SEARCH);
+        icon.setBackground(skin == null ? circle : new SkinStore.Backdrop(skin, 0));
         icon.setContentDescription("Pencarian memori");
         parent.addView(icon, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT));
 

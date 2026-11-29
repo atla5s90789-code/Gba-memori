@@ -15,10 +15,30 @@ Tab **Actions** → run terbaru yang sukses → artifact `gba-memori-apk` → ek
 - Gamepad dan keyboard juga didukung.
 
 ## Tema aplikasi
-Tombol **Tema** di daftar game mengatur warna (Konsol Gelap, Konsol Terang, Ungu Senja,
+**Kustomisasi → Tema warna** mengatur warna (Konsol Gelap, Konsol Terang, Ungu Senja,
 Teal Klasik) dan tampilan: **Beranda konsol** (bawaan; pratinjau besar dengan rak cover yang
 digeser ke samping) atau **Kisi**. Warna berlaku juga untuk menu dan panel memori.
 Semua desain dibuat sendiri. Tema tombol layar saat bermain diatur terpisah.
+
+## Mengatur tombol dan skin
+Semua diatur dari beranda lewat tombol **Kustomisasi**, bukan saat bermain.
+
+**Tombol game: posisi, ukuran, dan skin** membuka editor. Ketuk tombol untuk memilih dan geser
+untuk memindahkan. Ukuran 50% sampai 200%. Tombol selain MENU bisa disembunyikan. Perubahan
+disimpan otomatis. Ikon pencarian memori digeser langsung saat bermain seperti sebelumnya.
+
+Skin tombol: **PNG dengan latar transparan** paling bagus. Gambar ditampilkan utuh di dalam
+kotak tombol tanpa melar, dan daerah sentuhnya tetap kotak tombol itu. *Skin ditekan* opsional.
+Untuk tombol arah pakai satu gambar salib persegi. Kejelasan tombol juga berlaku pada skin.
+
+| Skin tampilan | Saran ukuran gambar |
+|---|---|
+| Latar beranda, latar menu, latar sekitar layar game | landscape, sekitar 1600x720 |
+| Bar atas beranda | lebar, sekitar 1280x120 |
+| Tombol aplikasi dan tombol utama | lebar, sekitar 384x128 (diregangkan mengikuti tombol) |
+| Ikon pencarian memori | persegi, sekitar 192x192 |
+
+Gambar yang besar otomatis diperkecil. Pakai gambar buatan sendiri atau yang boleh Anda gunakan.
 
 ## Daftar game
 - Folder dibaca sampai 4 tingkat subfolder. ROM baru disalin ke aplikasi saat pertama kali dipilih.

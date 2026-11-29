@@ -1,6 +1,7 @@
 package io.github.atla5s90789.gbamemori;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -12,7 +13,9 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Tombol di layar dengan multi-touch; jari bisa digeser antar tombol. */
 final class TouchPad extends View {
@@ -28,12 +31,23 @@ final class TouchPad extends View {
         void onCommand(int command);
     }
 
-    private static final int ROUND = 0, PILL = 1, COMMAND = 2;
+    private static final int ROUND = 0, PILL = 1, COMMAND = 2, CROSS = 3;
+    static final String DPAD = "ARAH";
+    // semua tombol yang bisa diatur; juga nama tempat skin
+    static final String[] IDS = { DPAD, "A", "B", "L", "R", "SELECT", "START", "TURBO_A", "TURBO_B",
+            "CEPAT", "REWIND", "SIMPAN", "MUAT", "MENU" };
+
+    interface EditListener {
+        /** Tombol dipilih, atau selesai digeser. */
+        void onEdit(String id, boolean moved);
+    }
 
     private static final class Key {
         final String label;
         final int bits, command, shape;
         final RectF area = new RectF();
+        String id;
+        boolean hidden;
         Key(String label, int bits, int command, int shape) {
             this.label = label;
             this.bits = bits;
@@ -66,7 +80,16 @@ final class TouchPad extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF box = new RectF();
-    private float unit, dpadX, dpadY;
+    private float unit;
+    private Key dpad;
+    private PadLayout layout = new PadLayout();
+    private final Map<String, Bitmap> skins = new HashMap<>(), downSkins = new HashMap<>();
+    private final Paint skinPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF skinArea = new RectF();
+    private EditListener editor;
+    private String chosen;
+    private float grabX, grabY;
+    private boolean moved;
     private boolean turbo;
     private int pressed;
     private int theme;
@@ -106,37 +129,105 @@ final class TouchPad extends View {
         keys.clear();
         float u = h / 10f; // satuan ukuran
         unit = u;
-        // tombol arah: satu salib, dihitung dari titik tengahnya
-        dpadX = 2.45f * u;
-        dpadY = h - 2.65f * u;
-        add("A", A, ROUND, w - 1.9f * u, h - 4.1f * u, 1.7f * u, 1.7f * u);
-        add("B", B, ROUND, w - 3.8f * u, h - 2.7f * u, 1.7f * u, 1.7f * u);
+        // tombol arah: satu salib selebar 4,5 satuan
+        dpad = new Key("", 0, 0, CROSS);
+        place(dpad, DPAD, 0.2f * u, h - 4.9f * u, 4.5f * u, 4.5f * u, w, h);
+        add("A", "A", A, ROUND, w - 1.9f * u, h - 4.1f * u, 1.7f * u, 1.7f * u, w, h);
+        add("B", "B", B, ROUND, w - 3.8f * u, h - 2.7f * u, 1.7f * u, 1.7f * u, w, h);
         if (turbo) {
-            add("A»", TURBO_A, ROUND, w - 1.65f * u, h - 5.45f * u, 1.2f * u, 1.2f * u);
-            add("B»", TURBO_B, ROUND, w - 3.55f * u, h - 4.15f * u, 1.2f * u, 1.2f * u);
+            add("TURBO_A", "A»", TURBO_A, ROUND, w - 1.65f * u, h - 5.45f * u, 1.2f * u, 1.2f * u, w, h);
+            add("TURBO_B", "B»", TURBO_B, ROUND, w - 3.55f * u, h - 4.15f * u, 1.2f * u, 1.2f * u, w, h);
         }
-        add("L", L, PILL, 0.2f * u, h - 6.8f * u, 2.4f * u, 1.2f * u);
-        add("R", R, PILL, w - 2.6f * u, h - 6.8f * u, 2.4f * u, 1.2f * u);
-        add("SELECT", SELECT, PILL, w / 2f - 2.5f * u, h - 1.0f * u, 2.3f * u, 0.8f * u);
-        add("START", START, PILL, w / 2f + 0.2f * u, h - 1.0f * u, 2.3f * u, 0.8f * u);
+        add("L", "L", L, PILL, 0.2f * u, h - 6.8f * u, 2.4f * u, 1.2f * u, w, h);
+        add("R", "R", R, PILL, w - 2.6f * u, h - 6.8f * u, 2.4f * u, 1.2f * u, w, h);
+        add("SELECT", "SELECT", SELECT, PILL, w / 2f - 2.5f * u, h - 1.0f * u, 2.3f * u, 0.8f * u, w, h);
+        add("START", "START", START, PILL, w / 2f + 0.2f * u, h - 1.0f * u, 2.3f * u, 0.8f * u, w, h);
         // baris teratas kiri dibiarkan untuk ikon melayang; semua berakhir di atas tombol L dan R
-        command("CEPAT", FAST, 0.2f * u, 1.35f * u, 2.4f * u, 0.85f * u);
-        command("REWIND", REWIND, 0.2f * u, 2.28f * u, 2.4f * u, 0.85f * u);
-        command("SIMPAN", SAVE, w - 2.6f * u, 0.15f * u, 2.4f * u, 0.9f * u);
-        command("MUAT", LOAD, w - 2.6f * u, 1.18f * u, 2.4f * u, 0.9f * u);
-        command("MENU", MENU, w - 2.6f * u, 2.21f * u, 2.4f * u, 0.9f * u);
+        command("CEPAT", FAST, 0.2f * u, 1.35f * u, 2.4f * u, 0.85f * u, w, h);
+        command("REWIND", REWIND, 0.2f * u, 2.28f * u, 2.4f * u, 0.85f * u, w, h);
+        command("SIMPAN", SAVE, w - 2.6f * u, 0.15f * u, 2.4f * u, 0.9f * u, w, h);
+        command("MUAT", LOAD, w - 2.6f * u, 1.18f * u, 2.4f * u, 0.9f * u, w, h);
+        command("MENU", MENU, w - 2.6f * u, 2.21f * u, 2.4f * u, 0.9f * u, w, h);
     }
 
-    private void add(String label, int bits, int shape, float x, float y, float w, float h) {
+    /** Menaruh tombol di posisi bawaan (x, y, bw, bh) yang diubah oleh pengaturan pengguna. */
+    private void place(Key k, String id, float x, float y, float bw, float bh, int w, int h) {
+        k.id = id;
+        float cx = x + bw / 2, cy = y + bh / 2;
+        PadLayout.Spot spot = layout.find(id);
+        if (spot != null) {
+            bw *= spot.scale;
+            bh *= spot.scale;
+            if (spot.x >= 0 && spot.y >= 0) {
+                cx = spot.x * w;
+                cy = spot.y * h;
+            }
+            // MENU tidak boleh disembunyikan agar menu tetap bisa dibuka
+            k.hidden = spot.hidden && !id.equals("MENU");
+            // tetap di dalam layar
+            cx = Math.max(bw / 2, Math.min(w - bw / 2, cx));
+            cy = Math.max(bh / 2, Math.min(h - bh / 2, cy));
+        }
+        k.area.set(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2);
+    }
+
+    private void add(String id, String label, int bits, int shape, float x, float y, float bw, float bh,
+                     int w, int h) {
         Key k = new Key(label, bits, 0, shape);
-        k.area.set(x, y, x + w, y + h);
+        place(k, id, x, y, bw, bh, w, h);
         keys.add(k);
     }
 
-    private void command(String label, int command, float x, float y, float w, float h) {
+    private void command(String label, int command, float x, float y, float bw, float bh, int w, int h) {
         Key k = new Key(label, 0, command, COMMAND);
-        k.area.set(x, y, x + w, y + h);
+        place(k, label, x, y, bw, bh, w, h);
         keys.add(k);
+    }
+
+    // --- pengaturan tata letak dan skin ---
+
+    void setPadLayout(PadLayout newLayout) {
+        layout = newLayout;
+        refreshLayout();
+    }
+
+    void refreshLayout() {
+        if (getWidth() > 0) layoutKeys(getWidth(), getHeight());
+        invalidate();
+    }
+
+    /** Gambar pengganti tombol; down boleh null. */
+    void setSkin(String id, Bitmap normal, Bitmap down) {
+        if (normal == null) skins.remove(id);
+        else skins.put(id, normal);
+        if (down == null) downSkins.remove(id);
+        else downSkins.put(id, down);
+        invalidate();
+    }
+
+    /** Mode editor: sentuhan menggeser tombol dan tidak menekan apa pun. */
+    void setEditor(EditListener listener) {
+        editor = listener;
+    }
+
+    void choose(String id) {
+        chosen = id;
+        invalidate();
+    }
+
+    /** Skin digambar utuh di dalam daerah tombol dengan rasio asli. */
+    private boolean drawSkin(Canvas canvas, Key k, boolean down) {
+        Bitmap image = down && downSkins.containsKey(k.id) ? downSkins.get(k.id) : skins.get(k.id);
+        if (image == null) return false;
+        float scale = Math.min(k.area.width() / image.getWidth(), k.area.height() / image.getHeight());
+        // tanpa gambar "ditekan", tombol mengecil sedikit saat ditekan
+        if (down && !downSkins.containsKey(k.id)) scale *= 0.9f;
+        float w = image.getWidth() * scale, h = image.getHeight() * scale;
+        skinArea.set(k.area.centerX() - w / 2, k.area.centerY() - h / 2,
+                k.area.centerX() + w / 2, k.area.centerY() + h / 2);
+        skinPaint.setAlpha(Math.round(255 * (down ? 1 : opacity)));
+        canvas.drawBitmap(image, null, skinArea, skinPaint);
+        return true;
     }
 
     // --- gambar ---
@@ -257,7 +348,13 @@ final class TouchPad extends View {
     }
 
     private void drawDpad(Canvas canvas) {
-        float u = unit, half = 0.75f * u, reach = 2.25f * u;
+        float u = dpad.area.width() / 4.5f, half = 0.75f * u, reach = 2.25f * u;
+        float dpadX = dpad.area.centerX(), dpadY = dpad.area.centerY();
+        if (!drawSkin(canvas, dpad, false)) drawCross(canvas, u, half, reach, dpadX, dpadY);
+        drawArrows(canvas, u, dpadX, dpadY, !skins.containsKey(DPAD));
+    }
+
+    private void drawCross(Canvas canvas, float u, float half, float reach, float dpadX, float dpadY) {
         // salib sebagai satu bentuk
         path.reset();
         path.moveTo(dpadX - half, dpadY - reach);
@@ -275,7 +372,10 @@ final class TouchPad extends View {
         path.close();
         box.set(dpadX - reach, dpadY - reach, dpadX + reach, dpadY + reach);
         fillShape(canvas, path, box, false);
-        // panah; yang ditekan diberi sorotan
+    }
+
+    /** Panah (kecuali pada skin) dan sorotan arah yang ditekan. */
+    private void drawArrows(Canvas canvas, float u, float dpadX, float dpadY, boolean arrows) {
         int[] bits = { UP, DOWN, LEFT, RIGHT };
         int[][] direction = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
         for (int i = 0; i < bits.length; ++i) {
@@ -285,6 +385,7 @@ final class TouchPad extends View {
                 paint.setColor(fade(THEMES[theme] == null ? 0xFF26A69A : THEMES[theme].active));
                 canvas.drawCircle(cx, cy, 0.62f * u, paint);
             }
+            if (!arrows) continue;
             paint.setColor(textColor());
             float s = 0.34f * u;
             triangle(canvas, cx + dx * s, cy + dy * s,
@@ -295,15 +396,35 @@ final class TouchPad extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        drawDpad(canvas);
-        for (Key k : keys) drawKey(canvas, k);
+        if (dpad == null) return;
+        drawItem(canvas, dpad);
+        for (Key k : keys) drawItem(canvas, k);
+    }
+
+    private void drawItem(Canvas canvas, Key k) {
+        if (k.hidden && editor == null) return;
+        float keep = opacity;
+        if (k.hidden) opacity = 0.18f; // di editor tetap terlihat samar agar bisa dipilih
+        if (k == dpad) drawDpad(canvas);
+        else if (!drawSkin(canvas, k, (k.bits & pressed) != 0)) drawKey(canvas, k);
+        opacity = keep;
+        if (editor != null && k.id.equals(chosen)) {
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(4, unit * 0.09f));
+            paint.setColor(0xFFFFD54F);
+            canvas.drawRect(k.area, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
     }
 
     // --- sentuhan ---
 
     /** Arah dari posisi jari terhadap tengah salib; sudutnya memberi arah diagonal. */
     private int dpadBits(float x, float y) {
-        float dx = x - dpadX, dy = y - dpadY, limit = 2.4f * unit, dead = 0.5f * unit;
+        if (dpad == null || dpad.hidden) return 0;
+        float u = dpad.area.width() / 4.5f;
+        float dx = x - dpad.area.centerX(), dy = y - dpad.area.centerY(), limit = 2.4f * u, dead = 0.5f * u;
         if (Math.abs(dx) > limit || Math.abs(dy) > limit) return 0;
         int bits = 0;
         if (dx < -dead) bits |= LEFT;
@@ -313,13 +434,64 @@ final class TouchPad extends View {
         return bits;
     }
 
+    private boolean editTouch(MotionEvent event) {
+        float x = event.getX(0), y = event.getY(0);
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                // yang digambar paling atas diperiksa lebih dulu
+                Key hit = dpad != null && dpad.area.contains(x, y) ? dpad : null;
+                for (Key k : keys) {
+                    if (k.area.contains(x, y)) hit = k;
+                }
+                moved = false;
+                if (hit == null) {
+                    chosen = null;
+                } else {
+                    chosen = hit.id;
+                    grabX = hit.area.centerX() - x;
+                    grabY = hit.area.centerY() - y;
+                }
+                editor.onEdit(chosen, false);
+                break;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                Key k = chosen == null ? null : key(chosen);
+                if (k == null) break;
+                float cx = x + grabX, cy = y + grabY;
+                // geseran kecil diabaikan agar ketukan tidak memindahkan tombol
+                if (!moved && Math.hypot(cx - k.area.centerX(), cy - k.area.centerY()) < unit * 0.15f) break;
+                moved = true;
+                float halfW = k.area.width() / 2, halfH = k.area.height() / 2;
+                PadLayout.Spot spot = layout.edit(chosen);
+                spot.x = Math.max(halfW, Math.min(getWidth() - halfW, cx)) / getWidth();
+                spot.y = Math.max(halfH, Math.min(getHeight() - halfH, cy)) / getHeight();
+                layoutKeys(getWidth(), getHeight());
+                break;
+            }
+            case MotionEvent.ACTION_UP:
+                if (moved) editor.onEdit(chosen, true);
+                break;
+        }
+        invalidate();
+        return true;
+    }
+
+    private Key key(String id) {
+        if (id.equals(DPAD)) return dpad;
+        for (Key k : keys) {
+            if (k.id.equals(id)) return k;
+        }
+        return null;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (editor != null) return editTouch(event);
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             int i = event.getActionIndex();
             for (Key k : keys) {
-                if (k.command != 0 && k.area.contains(event.getX(i), event.getY(i))) {
+                if (k.command != 0 && !k.hidden && k.area.contains(event.getX(i), event.getY(i))) {
                     listener.onCommand(k.command);
                 }
             }
@@ -330,7 +502,7 @@ final class TouchPad extends View {
                 if (action == MotionEvent.ACTION_POINTER_UP && i == event.getActionIndex()) continue;
                 now |= dpadBits(event.getX(i), event.getY(i));
                 for (Key k : keys) {
-                    if (k.area.contains(event.getX(i), event.getY(i))) now |= k.bits;
+                    if (!k.hidden && k.area.contains(event.getX(i), event.getY(i))) now |= k.bits;
                 }
             }
         }
