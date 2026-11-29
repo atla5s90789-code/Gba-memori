@@ -36,16 +36,32 @@ final class Ui {
           0xFFECEFF1, 0xFF90A4AE, 0xFFFFB74D, 0xFF26303A },
     };
 
+    // warna untuk paket skin tampilan, urutan sama dengan SkinStore.PACKS
+    private static final int[][] PACK_PALETTES = {
+        { 0xFF0E2438, 0xFF14344F, 0xFF1D4B68, 0xFF2D6B8E, 0xFFE8B84A, 0xFF221803,
+          0xFFFFF5DE, 0xFFC3D3DA, 0xFFFF8A65, 0xFF244E69 },
+        { 0xFF100D2B, 0xFF1D1844, 0xFF2E2763, 0xFF463D8A, 0xFF7CE0FF, 0xFF0B1030,
+          0xFFEFF6FF, 0xFFB4B6E0, 0xFFFFB36B, 0xFF2C265C },
+        { 0xFF17220F, 0xFF223218, 0xFF334A22, 0xFF4B6A30, 0xFFF0C75E, 0xFF231C04,
+          0xFFFBF3DF, 0xFFC4CFB0, 0xFFFF9E80, 0xFF31461F },
+        { 0xFF10062A, 0xFF1D0C40, 0xFF2F1560, 0xFF49208C, 0xFFFF4FD8, 0xFF1C0418,
+          0xFFEAFBFF, 0xFFC2B2E8, 0xFFFFD36B, 0xFF33175F },
+    };
+
     // warna tema aktif; diisi load() sebelum tampilan dibuat
     static int BACKGROUND, BAR, KEY, KEY_PRESSED, ACCENT, ON_ACCENT, TEXT, DIM, LOCKED, LINE;
     static int theme, layout;
+    private static int pack = -1;
     static {
         apply(0);
     }
 
     private static void apply(int index) {
         theme = index >= 0 && index < PALETTES.length ? index : 0;
-        int[] c = PALETTES[theme];
+        colors(PALETTES[theme]);
+    }
+
+    private static void colors(int[] c) {
         BACKGROUND = c[0];
         BAR = c[1];
         KEY = c[2];
@@ -62,6 +78,13 @@ final class Ui {
         SharedPreferences prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE);
         apply(prefs.getInt("theme", 0));
         layout = prefs.getInt("layout", 0) == 1 ? 1 : 0;
+        pack = -1;
+        String set = SkinStore.active(context, SkinStore.UI_KIND);
+        for (int i = 0; i < SkinStore.PACKS.length; ++i) {
+            if (SkinStore.PACKS[i].equals(set)) pack = i;
+        }
+        // paket tampilan membawa warnanya sendiri (semuanya gelap)
+        if (pack >= 0) colors(PACK_PALETTES[pack]);
     }
 
     static void store(Context context, int newTheme, int newLayout) {
@@ -70,7 +93,7 @@ final class Ui {
     }
 
     static boolean light() {
-        return theme == 1;
+        return pack < 0 && theme == 1;
     }
 
     static int dialogStyle() {
@@ -187,8 +210,9 @@ final class Ui {
     }
 
     private StateListDrawable skinned(android.graphics.Bitmap skin) {
-        SkinStore.Stretch normal = new SkinStore.Stretch(activity.getResources(), skin);
-        SkinStore.Stretch pressed = new SkinStore.Stretch(activity.getResources(), skin);
+        boolean slices = SkinStore.isPack(SkinStore.active(activity, SkinStore.UI_KIND));
+        SkinStore.Stretch normal = new SkinStore.Stretch(activity.getResources(), skin, slices);
+        SkinStore.Stretch pressed = new SkinStore.Stretch(activity.getResources(), skin, slices);
         pressed.setColorFilter(0xFF999999, PorterDuff.Mode.MULTIPLY);
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[] { android.R.attr.state_pressed }, pressed);

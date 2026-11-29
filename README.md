@@ -20,6 +20,13 @@ Teal Klasik) dan tampilan: **Beranda konsol** (bawaan; pratinjau besar dengan ra
 digeser ke samping) atau **Kisi**. Warna berlaku juga untuk menu dan panel memori.
 Semua desain dibuat sendiri. Tema tombol layar saat bermain diatur terpisah.
 
+## Paket dan slot skin
+**Kustomisasi → Paket dan slot skin** menyediakan empat paket bawaan (Bahari, Antariksa,
+Rimba Senja, Neon Kota), lima **Slot Saya** untuk gambar sendiri, dan *Tanpa skin*. Skin tombol
+game dan skin tampilan bisa dipilih terpisah. Paket tampilan membawa warna tulisannya sendiri.
+Mengubah gambar saat memakai paket atau tanpa skin akan menyalinnya dulu ke Slot Saya yang kosong.
+Semua gambar paket disusun dari bentuk buatan sendiri oleh `design/make_skins.py`.
+
 ## Mengatur tombol dan skin
 Semua diatur dari beranda lewat tombol **Kustomisasi**, bukan saat bermain.
 

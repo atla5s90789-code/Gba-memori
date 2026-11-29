@@ -1,6 +1,7 @@
 package io.github.atla5s90789.gbamemori;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -19,6 +20,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Gambar skin pilihan pengguna dan tata letak tombol layar. */
 final class SkinStore {
@@ -43,31 +51,181 @@ final class SkinStore {
         return "pad." + id + (down ? ".down" : "");
     }
 
-    private static File file(Context context, String slot) {
-        File dir = new File(context.getFilesDir(), "skins");
+    // --- set skin: "none", paket bawaan (hanya dibaca), atau slot milik pengguna ---
+
+    static final String NONE = "none";
+    static final String[] PACKS = { "bahari", "antariksa", "rimba", "neon" };
+    static final String[] PACK_LABELS = { "Bahari (petualangan laut)", "Antariksa", "Rimba Senja", "Neon Kota" };
+    static final String[] OWN = { "slot1", "slot2", "slot3", "slot4", "slot5" };
+    // tombol game dan tampilan aplikasi dipilih terpisah
+    static final String PAD_KIND = "pad.", UI_KIND = "ui.";
+
+    private static boolean checked;
+    private static final Map<String, Set<String>> packFiles = new HashMap<>();
+
+    static String label(String set) {
+        for (int i = 0; i < PACKS.length; ++i) {
+            if (PACKS[i].equals(set)) return PACK_LABELS[i];
+        }
+        for (int i = 0; i < OWN.length; ++i) {
+            if (OWN[i].equals(set)) return "Slot Saya " + (i + 1);
+        }
+        return "Tanpa skin";
+    }
+
+    static boolean isPack(String set) {
+        return Arrays.asList(PACKS).contains(set);
+    }
+
+    private static boolean isOwn(String set) {
+        return Arrays.asList(OWN).contains(set);
+    }
+
+    private static String kindOf(String slot) {
+        return slot.startsWith(PAD_KIND) ? PAD_KIND : UI_KIND;
+    }
+
+    private static File root(Context context) {
+        return new File(context.getFilesDir(), "skins");
+    }
+
+    private static File ownDir(Context context, String set) {
+        File dir = new File(root(context), set);
         if (!dir.isDirectory()) dir.mkdirs();
-        return new File(dir, slot + ".png");
+        return dir;
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences("skins", Context.MODE_PRIVATE);
+        if (!checked) {
+            checked = true;
+            migrate(context, prefs);
+        }
+        return prefs;
+    }
+
+    /** Skin dari versi 0.9, yang belum memakai slot, dipindahkan ke Slot Saya 1. */
+    private static synchronized void migrate(Context context, SharedPreferences prefs) {
+        File[] old = root(context).listFiles();
+        if (old == null) return;
+        SharedPreferences.Editor edit = prefs.edit();
+        for (File f : old) {
+            String name = f.getName();
+            if (!f.isFile() || !name.endsWith(".png")) continue;
+            if (f.renameTo(new File(ownDir(context, OWN[0]), name))) edit.putString(kindOf(name), OWN[0]);
+        }
+        edit.apply();
+    }
+
+    static String active(Context context, String kind) {
+        String set = prefs(context).getString(kind, NONE);
+        return isPack(set) || isOwn(set) ? set : NONE;
+    }
+
+    static void use(Context context, String kind, String set) {
+        prefs(context).edit().putString(kind, set).apply();
+    }
+
+    /** Nama tempat skin yang terisi pada satu set, hanya untuk satu jenis. */
+    static List<String> contents(Context context, String set, String kind) {
+        List<String> slots = new ArrayList<>();
+        Iterable<String> names;
+        if (isPack(set)) {
+            names = packFiles(context, set);
+        } else if (isOwn(set)) {
+            prefs(context); // memastikan migrasi sudah jalan
+            String[] list = ownDir(context, set).list();
+            names = list == null ? new ArrayList<String>() : Arrays.asList(list);
+        } else {
+            return slots;
+        }
+        for (String name : names) {
+            if (name.startsWith(kind) && name.endsWith(".png")) slots.add(name.substring(0, name.length() - 4));
+        }
+        return slots;
+    }
+
+    private static synchronized Set<String> packFiles(Context context, String pack) {
+        Set<String> files = packFiles.get(pack);
+        if (files == null) {
+            files = new HashSet<>();
+            try {
+                String[] list = context.getAssets().list("skins/" + pack);
+                if (list != null) files.addAll(Arrays.asList(list));
+            } catch (IOException ignored) {
+                // dianggap kosong
+            }
+            packFiles.put(pack, files);
+        }
+        return files;
     }
 
     static boolean has(Context context, String slot) {
-        return file(context, slot).isFile();
+        String set = active(context, kindOf(slot));
+        if (isPack(set)) return packFiles(context, set).contains(slot + ".png");
+        return isOwn(set) && new File(ownDir(context, set), slot + ".png").isFile();
     }
 
     /** null bila tidak ada skin. Bitmap dipakai bersama, jangan di-recycle. */
     static Bitmap load(Context context, String slot) {
-        File file = file(context, slot);
-        if (!file.isFile()) return null;
-        String key = slot + ":" + file.lastModified() + ":" + file.length();
+        if (!has(context, slot)) return null;
+        return loadFrom(context, active(context, kindOf(slot)), slot);
+    }
+
+    /** Gambar dari set tertentu, misalnya untuk pratinjau. */
+    static Bitmap loadFrom(Context context, String set, String slot) {
+        File file = isOwn(set) ? new File(ownDir(context, set), slot + ".png") : null;
+        String key = set + "/" + slot + (file == null ? "" : ":" + file.lastModified() + ":" + file.length());
         Bitmap image = cache.get(key);
         if (image == null) {
-            image = BitmapFactory.decodeFile(file.getPath());
+            if (file != null) {
+                image = BitmapFactory.decodeFile(file.getPath());
+            } else if (isPack(set)) {
+                try (InputStream in = context.getAssets().open("skins/" + set + "/" + slot + ".png")) {
+                    image = BitmapFactory.decodeStream(in);
+                } catch (IOException e) {
+                    return null;
+                }
+            }
             if (image != null) cache.put(key, image);
         }
         return image;
     }
 
-    static void delete(Context context, String slot) {
-        file(context, slot).delete();
+    /**
+     * Memastikan skin jenis ini bisa diubah. Paket bawaan atau "tanpa skin" disalin dulu ke
+     * Slot Saya yang masih kosong, lalu slot itu dipakai. Mengembalikan nama slot.
+     */
+    static synchronized String editable(Context context, String kind) throws IOException {
+        String set = active(context, kind);
+        if (isOwn(set)) return set;
+        for (String own : OWN) {
+            if (!contents(context, own, kind).isEmpty()) continue;
+            for (String slot : contents(context, set, kind)) {
+                try (InputStream in = context.getAssets().open("skins/" + set + "/" + slot + ".png");
+                     OutputStream out = new FileOutputStream(new File(ownDir(context, own), slot + ".png"))) {
+                    byte[] buffer = new byte[65536];
+                    int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                }
+            }
+            use(context, kind, own);
+            return own;
+        }
+        throw new IOException("semua Slot Saya terisi. Pilih salah satu dulu lewat Paket dan slot skin");
+    }
+
+    static void delete(Context context, String slot) throws IOException {
+        if (!has(context, slot)) return;
+        new File(ownDir(context, editable(context, kindOf(slot))), slot + ".png").delete();
+    }
+
+    /** Mengosongkan satu jenis skin pada Slot Saya. */
+    static void clear(Context context, String set, String kind) {
+        if (!isOwn(set)) return;
+        for (String slot : contents(context, set, kind)) {
+            new File(ownDir(context, set), slot + ".png").delete();
+        }
     }
 
     static int maxSide(String slot) {
@@ -95,7 +253,7 @@ final class SkinStore {
             image = Bitmap.createScaledBitmap(image, Math.max(1, Math.round(image.getWidth() * scale)),
                     Math.max(1, Math.round(image.getHeight() * scale)), true);
         }
-        File target = file(context, slot), temp = new File(target.getPath() + ".tmp");
+        File target = new File(ownDir(context, editable(context, kindOf(slot))), slot + ".png"), temp = new File(target.getPath() + ".tmp");
         try (OutputStream out = new FileOutputStream(temp)) {
             if (!image.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("gambar tidak bisa disimpan");
         }
@@ -142,9 +300,37 @@ final class SkinStore {
 
     /** Gambar yang diregangkan tanpa memaksakan ukurannya pada tombol. */
     static final class Stretch extends BitmapDrawable {
-        Stretch(Resources resources, Bitmap image) {
+        private final boolean slices;
+
+        /** slices: sudut dijaga proporsinya, hanya bagian tengah yang diregangkan. */
+        Stretch(Resources resources, Bitmap image, boolean slices) {
             super(resources, image);
+            this.slices = slices;
         }
+
+        @Override public void draw(Canvas canvas) {
+            if (!slices) {
+                super.draw(canvas);
+                return;
+            }
+            Bitmap image = getBitmap();
+            Rect b = getBounds();
+            int from = Math.min(image.getWidth(), image.getHeight()) / 4;
+            int to = Math.min(b.width(), b.height()) / 4;
+            int[] sx = { 0, from, image.getWidth() - from, image.getWidth() };
+            int[] sy = { 0, from, image.getHeight() - from, image.getHeight() };
+            int[] dx = { b.left, b.left + to, b.right - to, b.right };
+            int[] dy = { b.top, b.top + to, b.bottom - to, b.bottom };
+            Rect source = new Rect(), target = new Rect();
+            for (int y = 0; y < 3; ++y) {
+                for (int x = 0; x < 3; ++x) {
+                    source.set(sx[x], sy[y], sx[x + 1], sy[y + 1]);
+                    target.set(dx[x], dy[y], dx[x + 1], dy[y + 1]);
+                    canvas.drawBitmap(image, source, target, getPaint());
+                }
+            }
+        }
+
         @Override public int getIntrinsicWidth() { return -1; }
         @Override public int getIntrinsicHeight() { return -1; }
         @Override public int getMinimumWidth() { return 0; }

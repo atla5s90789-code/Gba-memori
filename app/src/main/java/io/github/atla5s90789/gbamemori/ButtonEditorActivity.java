@@ -187,7 +187,8 @@ public class ButtonEditorActivity extends Activity implements TouchPad.Listener,
             v.setAlpha(chosen != null ? 1f : 0.4f);
         }
         if (chosen == null) {
-            heading.setText("Ketuk tombol untuk memilih, geser untuk memindahkan");
+            heading.setText("Ketuk tombol untuk memilih, geser untuk memindahkan\nSkin: "
+                    + SkinStore.label(SkinStore.active(this, SkinStore.PAD_KIND)));
             hide.setText("Sembunyikan");
             return;
         }
@@ -247,24 +248,37 @@ public class ButtonEditorActivity extends Activity implements TouchPad.Listener,
 
     private void removeSkins() {
         if (chosen == null) return;
-        SkinStore.delete(this, SkinStore.pad(chosen, false));
-        SkinStore.delete(this, SkinStore.pad(chosen, true));
+        String before = SkinStore.active(this, SkinStore.PAD_KIND);
+        try {
+            SkinStore.delete(this, SkinStore.pad(chosen, false));
+            SkinStore.delete(this, SkinStore.pad(chosen, true));
+        } catch (IOException e) {
+            ui.toast("Gagal: " + e.getMessage());
+        }
+        tellCopy(before);
         SkinStore.applySkins(this, pad);
         update();
+    }
+
+    /** Memberi tahu bila perubahan membuat paket disalin ke Slot Saya. */
+    private void tellCopy(String before) {
+        String now = SkinStore.active(this, SkinStore.PAD_KIND);
+        if (!now.equals(before)) {
+            ui.toast("Perubahan disimpan di " + SkinStore.label(now)
+                    + (SkinStore.isPack(before) ? " (salinan " + SkinStore.label(before) + ")" : ""));
+        }
     }
 
     private void confirmResetAll() {
         new AlertDialog.Builder(this)
                 .setTitle("Reset semua tombol?")
                 .setItems(new String[] { "Posisi, ukuran, dan tampil/sembunyi",
-                        "Semuanya, termasuk skin tombol" }, new DialogInterface.OnClickListener() {
+                        "Semuanya, dan lepas skin tombol" }, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         layout.resetAll();
                         if (which == 1) {
-                            for (String id : TouchPad.IDS) {
-                                SkinStore.delete(ButtonEditorActivity.this, SkinStore.pad(id, false));
-                                SkinStore.delete(ButtonEditorActivity.this, SkinStore.pad(id, true));
-                            }
+                            // gambar di Slot Saya tidak dihapus, hanya dilepas
+                            SkinStore.use(ButtonEditorActivity.this, SkinStore.PAD_KIND, SkinStore.NONE);
                             SkinStore.applySkins(ButtonEditorActivity.this, pad);
                         }
                         changed();
@@ -282,6 +296,7 @@ public class ButtonEditorActivity extends Activity implements TouchPad.Listener,
         }
         final Uri uri = data.getData();
         final String slot = pendingSlot;
+        final String before = SkinStore.active(this, SkinStore.PAD_KIND);
         new Thread(new Runnable() {
             @Override public void run() {
                 String problem = null;
@@ -295,6 +310,7 @@ public class ButtonEditorActivity extends Activity implements TouchPad.Listener,
                     @Override public void run() {
                         if (isDestroyed()) return;
                         if (failure != null) ui.toast("Gagal: " + failure);
+                        else tellCopy(before);
                         SkinStore.applySkins(ButtonEditorActivity.this, pad);
                         update();
                     }

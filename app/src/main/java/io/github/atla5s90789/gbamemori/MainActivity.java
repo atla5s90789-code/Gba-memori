@@ -13,6 +13,7 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -22,6 +23,7 @@ import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -213,13 +215,15 @@ public class MainActivity extends Activity {
     }
 
     private void customizeMenu() {
-        String[] items = { "Tema warna dan susunan beranda",
-                "Tombol game: posisi, ukuran, dan skin", "Skin tampilan aplikasi" };
+        String[] items = { "Paket dan slot skin", "Tombol game: posisi, ukuran, dan skin",
+                "Skin tampilan: gambar sendiri", "Tema warna dan susunan beranda" };
         new AlertDialog.Builder(this)
                 .setTitle("Kustomisasi")
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         if (which == 0) {
+                            packDialog();
+                        } else if (which == 3) {
                             appearanceDialog();
                         } else if (which == 1) {
                             preview.stop();
@@ -239,13 +243,13 @@ public class MainActivity extends Activity {
             items[i] = SkinStore.UI_LABELS[i]
                     + (SkinStore.has(this, SkinStore.UI_SLOTS[i]) ? "  ✔ terpasang" : "");
         }
-        items[count] = "Hapus semua skin tampilan";
+        items[count] = "Lepas semua skin tampilan";
         new AlertDialog.Builder(this)
-                .setTitle("Skin tampilan (ketuk untuk memilih gambar)")
+                .setTitle("Skin tampilan • " + SkinStore.label(SkinStore.active(this, SkinStore.UI_KIND)))
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         if (which == count) {
-                            for (String slot : SkinStore.UI_SLOTS) SkinStore.delete(MainActivity.this, slot);
+                            SkinStore.use(MainActivity.this, SkinStore.UI_KIND, SkinStore.NONE);
                             reload();
                         } else if (SkinStore.has(MainActivity.this, SkinStore.UI_SLOTS[which])) {
                             skinOptions(which);
@@ -265,11 +269,119 @@ public class MainActivity extends Activity {
                         if (which == 0) {
                             pickSkin(SkinStore.UI_SLOTS[index]);
                         } else {
-                            SkinStore.delete(MainActivity.this, SkinStore.UI_SLOTS[index]);
+                            try {
+                                SkinStore.delete(MainActivity.this, SkinStore.UI_SLOTS[index]);
+                            } catch (IOException e) {
+                                ui.toast("Gagal: " + e.getMessage());
+                            }
                             reload();
                         }
                     }
                 })
+                .show();
+    }
+
+    // --- paket dan slot skin ---
+
+    private void packDialog() {
+        final List<String> sets = new ArrayList<>();
+        sets.addAll(Arrays.asList(SkinStore.PACKS));
+        sets.addAll(Arrays.asList(SkinStore.OWN));
+        sets.add(SkinStore.NONE);
+        LinearLayout list = ui.column();
+        list.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(4));
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Paket dan slot skin")
+                .setView(ui.scroll(list))
+                .setNegativeButton("Tutup", null)
+                .create();
+        for (final String set : sets) {
+            View row = packRow(set);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    dialog.dismiss();
+                    packOptions(set);
+                }
+            });
+            list.addView(row);
+        }
+        dialog.show();
+    }
+
+    private View packRow(String set) {
+        LinearLayout row = ui.line();
+        row.setPadding(0, ui.dp(5), 0, ui.dp(5));
+        // gambar contoh: latar, tombol arah, dan tombol A dari set itu
+        FrameLayout sample = new FrameLayout(this);
+        sample.setBackground(ui.shape(0xFF30343A, 8));
+        sample.setClipToOutline(true);
+        sample.addView(sampleImage(set, SkinStore.HOME, ImageView.ScaleType.CENTER_CROP),
+                new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        sample.addView(sampleImage(set, SkinStore.pad(TouchPad.DPAD, false), ImageView.ScaleType.FIT_CENTER),
+                new FrameLayout.LayoutParams(ui.dp(40), ui.dp(40), Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        sample.addView(sampleImage(set, SkinStore.pad("A", false), ImageView.ScaleType.FIT_CENTER),
+                new FrameLayout.LayoutParams(ui.dp(32), ui.dp(32), Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        row.addView(sample, new LinearLayout.LayoutParams(ui.dp(112), ui.dp(52)));
+
+        LinearLayout words = ui.column();
+        words.setPadding(ui.dp(10), 0, 0, 0);
+        TextView name = ui.text(SkinStore.label(set));
+        name.setTypeface(null, Typeface.BOLD);
+        words.addView(name);
+        boolean padOn = SkinStore.active(this, SkinStore.PAD_KIND).equals(set);
+        boolean uiOn = SkinStore.active(this, SkinStore.UI_KIND).equals(set);
+        String used = padOn && uiOn ? "✔ dipakai: tombol dan tampilan"
+                : padOn ? "✔ dipakai: tombol game" : uiOn ? "✔ dipakai: tampilan" : "";
+        if (used.isEmpty() && !SkinStore.NONE.equals(set) && !SkinStore.isPack(set)) {
+            int pads = SkinStore.contents(this, set, SkinStore.PAD_KIND).size();
+            int screens = SkinStore.contents(this, set, SkinStore.UI_KIND).size();
+            used = pads + screens == 0 ? "kosong" : pads + " gambar tombol, " + screens + " gambar tampilan";
+        }
+        words.addView(ui.dim(used));
+        row.addView(words, ui.weight(1));
+        return row;
+    }
+
+    private ImageView sampleImage(String set, String slot, ImageView.ScaleType scale) {
+        ImageView image = new ImageView(this);
+        image.setScaleType(scale);
+        Bitmap bitmap = SkinStore.loadFrom(this, set, slot);
+        if (bitmap != null) image.setImageBitmap(bitmap);
+        return image;
+    }
+
+    private void packOptions(final String set) {
+        final List<String> labels = new ArrayList<>(Arrays.asList(
+                "Pakai untuk tombol dan tampilan", "Pakai untuk tombol game saja", "Pakai untuk tampilan saja"));
+        final boolean own = !SkinStore.isPack(set) && !SkinStore.NONE.equals(set);
+        if (own) labels.add("Kosongkan slot ini");
+        new AlertDialog.Builder(this)
+                .setTitle(SkinStore.label(set))
+                .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which == 3) {
+                            confirmClear(set);
+                            return;
+                        }
+                        if (which != 2) SkinStore.use(MainActivity.this, SkinStore.PAD_KIND, set);
+                        if (which != 1) SkinStore.use(MainActivity.this, SkinStore.UI_KIND, set);
+                        reload();
+                    }
+                })
+                .show();
+    }
+
+    private void confirmClear(final String set) {
+        new AlertDialog.Builder(this)
+                .setMessage("Hapus semua gambar di " + SkinStore.label(set) + "?")
+                .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        SkinStore.clear(MainActivity.this, set, SkinStore.PAD_KIND);
+                        SkinStore.clear(MainActivity.this, set, SkinStore.UI_KIND);
+                        reload();
+                    }
+                })
+                .setNegativeButton("Batal", null)
                 .show();
     }
 
@@ -287,7 +399,8 @@ public class MainActivity extends Activity {
     private void appearanceDialog() {
         LinearLayout box = ui.column();
         box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
-        box.addView(ui.text("Warna tema"));
+        box.addView(ui.text(SkinStore.isPack(SkinStore.active(this, SkinStore.UI_KIND))
+                ? "Warna tema (sedang diganti oleh paket skin tampilan)" : "Warna tema"));
         final Spinner color = ui.spinner(Ui.theme, Ui.THEME_LABELS);
         box.addView(color);
         box.addView(ui.text("Tampilan daftar game"));
