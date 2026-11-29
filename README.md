@@ -21,11 +21,17 @@ digeser ke samping) atau **Kisi**. Warna berlaku juga untuk menu dan panel memor
 Semua desain dibuat sendiri. Tema tombol layar saat bermain diatur terpisah.
 
 ## Paket dan slot skin
-**Kustomisasi → Paket dan slot skin** menyediakan empat paket bawaan (Bahari, Antariksa,
-Rimba Senja, Neon Kota), lima **Slot Saya** untuk gambar sendiri, dan *Tanpa skin*. Skin tombol
+**Kustomisasi → Paket dan slot skin** menyediakan lima paket bawaan (Bahari, Antariksa,
+Rimba Senja, Neon Kota, Tionghoa), lima **Slot Saya** untuk gambar sendiri, dan *Tanpa skin*. Skin tombol
 game dan skin tampilan bisa dipilih terpisah. Paket tampilan membawa warna tulisannya sendiri.
 Mengubah gambar saat memakai paket atau tanpa skin akan menyalinnya dulu ke Slot Saya yang kosong.
 Semua gambar paket disusun dari bentuk buatan sendiri oleh `design/make_skins.py`.
+
+**Paket Tionghoa**: tombol A/B berbentuk bunga plum, tombol bahu dengan gulungan ruyi, tombol menu
+berbingkai jendela kisi, tombol arah dengan koin di tengah, serta latar malam purnama, pagoda, lampion,
+dan karakter gadis berbusana hanfu (ilustrasi orisinal). Gambarnya dibuat oleh `design/make_tionghoa.py`
+(`pip install cairosvg pillow`) dan dijalankan otomatis oleh Gradle sebelum build (perlu `python3` dan `pip`), jadi PNG-nya tidak ikut di repo.
+Untuk melihat hasilnya tanpa build, jalankan skripnya sendiri.
 
 ## Mengatur tombol dan skin
 Semua diatur dari beranda lewat tombol **Kustomisasi**, bukan saat bermain.
