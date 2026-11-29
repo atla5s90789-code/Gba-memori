@@ -54,8 +54,8 @@ final class SkinStore {
     // --- set skin: "none", paket bawaan (hanya dibaca), atau slot milik pengguna ---
 
     static final String NONE = "none";
-    static final String[] PACKS = { "bahari", "antariksa", "rimba", "neon" };
-    static final String[] PACK_LABELS = { "Bahari (petualangan laut)", "Antariksa", "Rimba Senja", "Neon Kota" };
+    static final String[] PACKS = { "bahari", "antariksa", "rimba", "neon", "tionghoa" };
+    static final String[] PACK_LABELS = { "Bahari (petualangan laut)", "Antariksa", "Rimba Senja", "Neon Kota", "Tionghoa (gadis hanfu & lampion)" };
     static final String[] OWN = { "slot1", "slot2", "slot3", "slot4", "slot5" };
     // tombol game dan tampilan aplikasi dipilih terpisah
     static final String PAD_KIND = "pad.", UI_KIND = "ui.";
